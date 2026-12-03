@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "thiep-cuoi", "runtimeExecutable": "node", "runtimeArgs": ["server.js"], "port": 3000 }
+  ]
+}

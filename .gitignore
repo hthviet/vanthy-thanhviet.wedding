@@ -1,0 +1,12 @@
+node_modules/
+data/content.json
+data/rsvp.json
+data/config.json
+uploads/*
+!uploads/hero-*.mp4
+dist/
+build/
+.wrangler/
+.dev.vars
+worker/chunks.json
+.claude/settings.local.json

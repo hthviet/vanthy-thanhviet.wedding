@@ -1,0 +1,239 @@
+// Thiệp cưới trên Cloudflare Workers
+//  - Tệp tĩnh (dist/) do Workers Static Assets phục vụ; Worker chỉ chạy cho /api/* và /uploads/*
+//  - D1 (DB): nội dung thiệp, mật khẩu, danh sách RSVP, phiên đăng nhập
+//  - KV (FILES): ảnh/nhạc/video tải lên từ trang quản trị (tối đa 24MB mỗi tệp)
+import DEFAULT_CONTENT from '../data/content.default.json';
+import CHUNKS from './chunks.json';
+
+const SESSION_S = 7 * 24 * 3600;
+const MAX_UPLOAD = 24 * 1024 * 1024;
+const PBKDF2_ITER = 30000;
+const UPLOAD_TYPES = {
+  'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif',
+  'audio/mpeg': '.mp3', 'audio/mp4': '.m4a', 'audio/ogg': '.ogg',
+  'video/mp4': '.mp4', 'video/webm': '.webm',
+};
+
+const json = (body, status = 200, headers = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers } });
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const randHex = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+const safeEq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+async function pbkdf2(pw, salt, iter = PBKDF2_ITER) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pw)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: iter }, key, 256);
+  return hex(bits);
+}
+
+// ---------- D1 ----------
+const kvGet = async (env, k) => { const r = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first(); return r ? JSON.parse(r.v) : null; };
+const kvSet = (env, k, v) => env.DB.prepare('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, JSON.stringify(v)).run();
+
+function getToken(req) { const m = /(?:^|;\s*)admin_token=([a-f0-9]+)/.exec(req.headers.get('Cookie') || ''); return m && m[1]; }
+async function isAuthed(req, env) {
+  const t = getToken(req); if (!t) return false;
+  const r = await env.DB.prepare('SELECT exp FROM sessions WHERE token = ?').bind(t).first();
+  return !!r && r.exp > Date.now() / 1000;
+}
+async function readJson(req) {
+  const len = +req.headers.get('Content-Length') || 0;
+  if (len > 2 * 1024 * 1024) throw new HttpError(413, 'Dữ liệu quá lớn');
+  try { return await req.json(); } catch { throw new HttpError(400, 'JSON không hợp lệ'); }
+}
+
+// ---------- API ----------
+async function api(req, env, url) {
+  const p = url.pathname, m = req.method;
+
+  if (p === '/api/content' && m === 'GET') return json((await kvGet(env, 'content')) || DEFAULT_CONTENT);
+
+  if (p === '/api/rsvp' && m === 'POST') {
+    const b = await readJson(req);
+    const name = String(b.name || '').trim().slice(0, 120);
+    if (!name) return json({ error: 'Vui lòng nhập họ tên' }, 400);
+    await env.DB.prepare('INSERT INTO rsvp (id, name, phone, attending, guests, side, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(
+      randHex(6), name, String(b.phone || '').trim().slice(0, 40), b.attending === 'no' ? 'no' : 'yes',
+      Math.max(0, Math.min(20, parseInt(b.guests, 10) || 0)), ['bride', 'groom'].includes(b.side) ? b.side : '',
+      String(b.message || '').trim().slice(0, 1000), new Date().toISOString()).run();
+    return json({ ok: true });
+  }
+
+  if (p === '/api/login' && m === 'POST') {
+    const ip = req.headers.get('CF-Connecting-IP') || 'local';
+    const now = Math.floor(Date.now() / 1000);
+    const fails = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_fail WHERE ip = ? AND ts > ?').bind(ip, now - 900).first();
+    if (fails.n >= 10) return json({ error: 'Sai mật khẩu quá nhiều lần — thử lại sau 15 phút' }, 429);
+    const b = await readJson(req);
+    const pw = String(b.password || '');
+    const auth = await kvGet(env, 'auth');
+    let ok = false;
+    if (auth) ok = safeEq(await pbkdf2(pw, auth.salt, auth.iter), auth.hash);
+    else if (env.ADMIN_PASSWORD) ok = safeEq(await pbkdf2(pw, 'x'), await pbkdf2(env.ADMIN_PASSWORD, 'x'));
+    else return json({ error: 'Chưa đặt mật khẩu quản trị (ADMIN_PASSWORD)' }, 500);
+    if (!ok) {
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO login_fail (ip, ts) VALUES (?, ?)').bind(ip, now),
+        env.DB.prepare('DELETE FROM login_fail WHERE ts < ?').bind(now - 86400),
+      ]);
+      return json({ error: 'Sai mật khẩu' }, 401);
+    }
+    const token = randHex(24);
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO sessions (token, exp) VALUES (?, ?)').bind(token, now + SESSION_S),
+      env.DB.prepare('DELETE FROM sessions WHERE exp < ?').bind(now),
+    ]);
+    const secure = url.protocol === 'https:' ? '; Secure' : '';
+    return json({ ok: true }, 200, { 'Set-Cookie': `admin_token=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_S}${secure}` });
+  }
+  if (p === '/api/logout' && m === 'POST') {
+    const t = getToken(req); if (t) await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(t).run();
+    return json({ ok: true }, 200, { 'Set-Cookie': 'admin_token=; Path=/; Max-Age=0' });
+  }
+  if (p === '/api/me' && m === 'GET') return json({ authed: await isAuthed(req, env) });
+
+  if (p.startsWith('/api/admin/')) {
+    if (!(await isAuthed(req, env))) return json({ error: 'Chưa đăng nhập' }, 401);
+    const sub = p.slice('/api/admin/'.length);
+
+    if (sub === 'content' && m === 'PUT') {
+      const b = await readJson(req);
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return json({ error: 'Dữ liệu không hợp lệ' }, 400);
+      await kvSet(env, 'content', b);
+      return json({ ok: true });
+    }
+    if (sub === 'content/reset' && m === 'POST') { await kvSet(env, 'content', DEFAULT_CONTENT); return json({ ok: true }); }
+
+    if (sub === 'upload' && m === 'POST') {
+      const type = (req.headers.get('Content-Type') || '').split(';')[0].trim();
+      const ext = UPLOAD_TYPES[type];
+      if (!ext) return json({ error: 'Chỉ nhận ảnh JPG/PNG/WEBP/GIF, nhạc MP3/M4A/OGG hoặc video MP4/WEBM' }, 400);
+      const len = +req.headers.get('Content-Length') || 0;
+      if (len > MAX_UPLOAD) return json({ error: 'Tệp quá lớn (tối đa 24MB khi chạy trên Cloudflare)' }, 413);
+      const buf = await req.arrayBuffer();
+      if (buf.byteLength > MAX_UPLOAD) return json({ error: 'Tệp quá lớn (tối đa 24MB)' }, 413);
+      const name = `${Date.now()}-${randHex(4)}${ext}`;
+      await env.FILES.put('up:' + name, buf, { metadata: { type, size: buf.byteLength } });
+      return json({ url: `/uploads/${name}` });
+    }
+    if (sub === 'uploads' && m === 'GET') {
+      const out = []; let cursor;
+      do {
+        const r = await env.FILES.list({ prefix: 'up:', cursor });
+        for (const k of r.keys) out.push({ url: '/uploads/' + k.name.slice(3), size: k.metadata?.size || 0 });
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+      return json(out.reverse());
+    }
+    if (sub.startsWith('uploads/') && m === 'DELETE') {
+      const f = sub.slice('uploads/'.length).split('/').pop();
+      await env.FILES.delete('up:' + f);
+      return json({ ok: true });
+    }
+    if (sub === 'rsvp' && m === 'GET') {
+      const r = await env.DB.prepare('SELECT id, name, phone, attending, guests, side, message, created_at AS createdAt FROM rsvp ORDER BY created_at').all();
+      return json(r.results);
+    }
+    if (sub.startsWith('rsvp/') && m === 'DELETE') {
+      await env.DB.prepare('DELETE FROM rsvp WHERE id = ?').bind(sub.slice(5)).run();
+      return json({ ok: true });
+    }
+    if (sub === 'password' && m === 'POST') {
+      const b = await readJson(req);
+      if (!b.password || String(b.password).length < 6) return json({ error: 'Mật khẩu cần ít nhất 6 ký tự' }, 400);
+      const salt = randHex(16);
+      await kvSet(env, 'auth', { salt, iter: PBKDF2_ITER, hash: await pbkdf2(b.password, salt) });
+      // đăng xuất các phiên khác
+      await env.DB.prepare('DELETE FROM sessions WHERE token != ?').bind(getToken(req)).run();
+      return json({ ok: true });
+    }
+    return json({ error: 'Không tìm thấy' }, 404);
+  }
+  return json({ error: 'Không tìm thấy' }, 404);
+}
+
+// ---------- phục vụ /uploads/* (hỗ trợ Range cho video trên iPhone) ----------
+function parseRange(h, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(h || '');
+  if (!m || (!m[1] && !m[2])) return null;
+  let start = m[1] ? +m[1] : size - +m[2];
+  let end = m[1] && m[2] ? Math.min(+m[2], size - 1) : size - 1;
+  if (start < 0) start = 0;
+  if (start > end || start >= size) return { invalid: true };
+  return { start, end };
+}
+const fileHeaders = (type, extra = {}) => ({ 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable', ...extra });
+
+// chép đoạn [a, b] của một luồng sang writable mà không nạp cả tệp vào bộ nhớ
+async function copySlice(body, writable, a, b) {
+  const reader = body.getReader(), w = writable.getWriter();
+  let pos = 0;
+  try {
+    while (pos <= b) {
+      const { done, value } = await reader.read(); if (done) break;
+      const s = Math.max(a - pos, 0), e = Math.min(b - pos + 1, value.length);
+      if (e > s) await w.write(value.subarray(s, e));
+      pos += value.length;
+    }
+  } finally { reader.cancel().catch(() => {}); w.releaseLock(); }
+}
+
+// tệp lớn đã cắt thành nhiều phần trong Static Assets -> ghép lại thành một luồng
+function serveChunked(req, env, info) {
+  const r = parseRange(req.headers.get('Range'), info.size);
+  if (r?.invalid) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${info.size}` } });
+  const start = r ? r.start : 0, end = r ? r.end : info.size - 1;
+  const { readable, writable } = new TransformStream();
+  (async () => {
+    let off = 0;
+    try {
+      for (const part of info.parts) {
+        const pS = off, pE = off + part.size - 1; off += part.size;
+        if (pE < start || pS > end) continue;
+        const a = Math.max(start, pS) - pS, b = Math.min(end, pE) - pS;
+        const res = await env.ASSETS.fetch(new Request(new URL(part.path, req.url), { headers: { Range: `bytes=${a}-${b}` } }));
+        if (res.status === 206) await res.body.pipeTo(writable, { preventClose: true });
+        else await copySlice(res.body, writable, a, b); // máy chủ bỏ qua Range → tự cắt luồng
+      }
+      await writable.close();
+    } catch (e) { await writable.abort(e); }
+  })();
+  const headers = fileHeaders(info.type, { 'Content-Length': String(end - start + 1) });
+  if (r) headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
+  return new Response(req.method === 'HEAD' ? null : readable, { status: r ? 206 : 200, headers });
+}
+
+async function serveUpload(req, env, url) {
+  if (url.pathname.startsWith('/uploads/_parts/')) return env.ASSETS.fetch(req);
+  const info = CHUNKS[url.pathname];
+  if (info) return serveChunked(req, env, info);
+  const asset = await env.ASSETS.fetch(req);
+  if (asset.status !== 404) return asset;
+  const name = decodeURIComponent(url.pathname.slice('/uploads/'.length));
+  const { value, metadata } = await env.FILES.getWithMetadata('up:' + name, 'arrayBuffer');
+  if (!value) return new Response('Không tìm thấy', { status: 404 });
+  const type = metadata?.type || 'application/octet-stream', size = value.byteLength;
+  const r = parseRange(req.headers.get('Range'), size);
+  if (r?.invalid) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  if (r) return new Response(req.method === 'HEAD' ? null : value.slice(r.start, r.end + 1), { status: 206, headers: fileHeaders(type, { 'Content-Range': `bytes ${r.start}-${r.end}/${size}`, 'Content-Length': String(r.end - r.start + 1) }) });
+  return new Response(req.method === 'HEAD' ? null : value, { headers: fileHeaders(type, { 'Content-Length': String(size) }) });
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    try {
+      if (url.pathname.startsWith('/api/')) return await api(req, env, url);
+      if (url.pathname.startsWith('/uploads/')) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+        return await serveUpload(req, env, url);
+      }
+      return env.ASSETS.fetch(req);
+    } catch (err) {
+      if (err instanceof HttpError) return json({ error: err.message }, err.status);
+      console.error(err);
+      return json({ error: 'Lỗi máy chủ' }, 500);
+    }
+  },
+};

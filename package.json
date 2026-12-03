@@ -1,0 +1,19 @@
+{
+  "name": "thiep-cuoi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Thiệp cưới online có trang quản trị",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/build.mjs",
+    "cf:dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file build/seed.sql && wrangler dev",
+    "cf:deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler d1 execute DB --remote --file build/seed.sql && wrangler deploy"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
+  }
+}

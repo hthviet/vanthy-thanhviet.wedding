@@ -1,0 +1,257 @@
+// Máy chủ thiệp cưới — không cần cài thêm thư viện (chỉ dùng Node.js thuần)
+// Chạy: node server.js   →  http://localhost:3000   |  Quản trị: http://localhost:3000/admin
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const ROOT = __dirname;
+const PUBLIC = path.join(ROOT, 'public');
+const UPLOADS = path.join(ROOT, 'uploads');
+const DATA = path.join(ROOT, 'data');
+const CONTENT_FILE = path.join(DATA, 'content.json');
+const DEFAULT_CONTENT_FILE = path.join(DATA, 'content.default.json');
+const RSVP_FILE = path.join(DATA, 'rsvp.json');
+const CONFIG_FILE = path.join(DATA, 'config.json');
+const PORT = process.env.PORT || 3000;
+const MAX_BODY = 110 * 1024 * 1024; // đủ cho video ~80MB (mã hoá base64)
+
+for (const d of [UPLOADS, DATA]) fs.mkdirSync(d, { recursive: true });
+
+// ---------- tiện ích ----------
+const readJSON = (f, fallback) => {
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fallback; }
+};
+const writeJSON = (f, obj) => {
+  const tmp = f + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2));
+  fs.renameSync(tmp, f);
+};
+const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 64).toString('hex');
+
+// Cấu hình mật khẩu quản trị (tạo lần đầu với mật khẩu mặc định)
+let config = readJSON(CONFIG_FILE, null);
+if (!config) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const initial = process.env.ADMIN_PASSWORD || 'admin123';
+  config = { salt, hash: hashPw(initial, salt) };
+  writeJSON(CONFIG_FILE, config);
+  console.log(`Đã tạo mật khẩu quản trị mặc định: "${initial}" — hãy đổi trong trang quản trị.`);
+}
+if (!fs.existsSync(CONTENT_FILE)) fs.copyFileSync(DEFAULT_CONTENT_FILE, CONTENT_FILE);
+if (!fs.existsSync(RSVP_FILE)) writeJSON(RSVP_FILE, []);
+
+const sessions = new Map(); // token -> hạn dùng
+const SESSION_MS = 7 * 24 * 3600 * 1000;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon',
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.woff2': 'font/woff2',
+  '.mp4': 'video/mp4', '.webm': 'video/webm',
+};
+const UPLOAD_TYPES = {
+  'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif',
+  'audio/mpeg': '.mp3', 'audio/mp4': '.m4a', 'audio/ogg': '.ogg',
+  'video/mp4': '.mp4', 'video/webm': '.webm',
+};
+
+function send(res, status, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  res.writeHead(status, { 'Content-Type': isObj ? MIME['.json'] : 'text/plain; charset=utf-8', ...headers });
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+
+function readRaw(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => {
+      size += c.length;
+      if (size > MAX_BODY) { reject(Object.assign(new Error('Tệp quá lớn'), { status: 413 })); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => {
+      size += c.length;
+      if (size > MAX_BODY) { reject(Object.assign(new Error('Tệp quá lớn'), { status: 413 })); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw) return resolve({});
+      try { resolve(JSON.parse(raw)); } catch { reject(Object.assign(new Error('JSON không hợp lệ'), { status: 400 })); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function getToken(req) {
+  const m = /(?:^|;\s*)admin_token=([a-f0-9]+)/.exec(req.headers.cookie || '');
+  return m && m[1];
+}
+function isAuthed(req) {
+  const t = getToken(req);
+  const exp = t && sessions.get(t);
+  if (!exp) return false;
+  if (exp < Date.now()) { sessions.delete(t); return false; }
+  return true;
+}
+
+function serveStatic(res, baseDir, relPath) {
+  const file = path.normalize(path.join(baseDir, relPath));
+  if (!file.startsWith(baseDir + path.sep) && file !== baseDir) return send(res, 403, 'Forbidden');
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, 'Không tìm thấy');
+    const ext = path.extname(file).toLowerCase();
+    const headers = {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': baseDir === UPLOADS ? 'public, max-age=31536000, immutable' : 'no-cache',
+    };
+    // hỗ trợ Range để video/nhạc phát được trên Safari/iPhone và tua được
+    const range = /^bytes=(\d*)-(\d*)$/.exec(res.req.headers.range || '');
+    if (range && (range[1] || range[2])) {
+      let start = range[1] ? +range[1] : st.size - +range[2];
+      let end = range[1] && range[2] ? Math.min(+range[2], st.size - 1) : st.size - 1;
+      if (start < 0) start = 0;
+      if (start > end || start >= st.size) {
+        res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end();
+      }
+      res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': st.size });
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+// ---------- định tuyến ----------
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const p = decodeURIComponent(url.pathname);
+  const m = req.method;
+
+  // --- API công khai ---
+  if (p === '/api/content' && m === 'GET') return send(res, 200, readJSON(CONTENT_FILE, {}));
+
+  if (p === '/api/rsvp' && m === 'POST') {
+    const b = await readBody(req);
+    const name = String(b.name || '').trim().slice(0, 120);
+    if (!name) return send(res, 400, { error: 'Vui lòng nhập họ tên' });
+    const entry = {
+      id: crypto.randomBytes(6).toString('hex'),
+      name,
+      phone: String(b.phone || '').trim().slice(0, 40),
+      attending: b.attending === 'no' ? 'no' : 'yes',
+      guests: Math.max(0, Math.min(20, parseInt(b.guests, 10) || 0)),
+      side: ['bride', 'groom'].includes(b.side) ? b.side : '',
+      message: String(b.message || '').trim().slice(0, 1000),
+      createdAt: new Date().toISOString(),
+    };
+    const list = readJSON(RSVP_FILE, []);
+    list.push(entry);
+    writeJSON(RSVP_FILE, list);
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === '/api/login' && m === 'POST') {
+    const b = await readBody(req);
+    const ok = crypto.timingSafeEqual(Buffer.from(hashPw(b.password || '', config.salt), 'hex'), Buffer.from(config.hash, 'hex'));
+    if (!ok) return send(res, 401, { error: 'Sai mật khẩu' });
+    const token = crypto.randomBytes(24).toString('hex');
+    sessions.set(token, Date.now() + SESSION_MS);
+    return send(res, 200, { ok: true }, {
+      'Set-Cookie': `admin_token=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`,
+    });
+  }
+  if (p === '/api/logout' && m === 'POST') {
+    sessions.delete(getToken(req));
+    return send(res, 200, { ok: true }, { 'Set-Cookie': 'admin_token=; Path=/; Max-Age=0' });
+  }
+  if (p === '/api/me' && m === 'GET') return send(res, 200, { authed: isAuthed(req) });
+
+  // --- API quản trị ---
+  if (p.startsWith('/api/admin/')) {
+    if (!isAuthed(req)) return send(res, 401, { error: 'Chưa đăng nhập' });
+    const sub = p.slice('/api/admin/'.length);
+
+    if (sub === 'content' && m === 'PUT') {
+      const b = await readBody(req);
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return send(res, 400, { error: 'Dữ liệu không hợp lệ' });
+      writeJSON(CONTENT_FILE, b);
+      return send(res, 200, { ok: true });
+    }
+    if (sub === 'content/reset' && m === 'POST') {
+      fs.copyFileSync(DEFAULT_CONTENT_FILE, CONTENT_FILE);
+      return send(res, 200, { ok: true });
+    }
+    if (sub === 'upload' && m === 'POST') {
+      const ctype = String(req.headers['content-type'] || '').split(';')[0].trim();
+      if (UPLOAD_TYPES[ctype]) { // tệp nhị phân gửi thẳng (giống bản Cloudflare Workers)
+        const buf = await readRaw(req);
+        const name = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}${UPLOAD_TYPES[ctype]}`;
+        fs.writeFileSync(path.join(UPLOADS, name), buf);
+        return send(res, 200, { url: `/uploads/${name}` });
+      }
+      const b = await readBody(req);
+      const mm = /^data:([\w/+.-]+);base64,(.+)$/s.exec(b.data || '');
+      if (!mm || !UPLOAD_TYPES[mm[1]]) return send(res, 400, { error: 'Chỉ nhận ảnh JPG/PNG/WEBP/GIF, nhạc MP3/M4A/OGG hoặc video MP4/WEBM' });
+      const name = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}${UPLOAD_TYPES[mm[1]]}`;
+      fs.writeFileSync(path.join(UPLOADS, name), Buffer.from(mm[2], 'base64'));
+      return send(res, 200, { url: `/uploads/${name}` });
+    }
+    if (sub === 'uploads' && m === 'GET') {
+      const files = fs.readdirSync(UPLOADS)
+        .filter(f => MIME[path.extname(f).toLowerCase()])
+        .map(f => ({ url: `/uploads/${f}`, size: fs.statSync(path.join(UPLOADS, f)).size }))
+        .reverse();
+      return send(res, 200, files);
+    }
+    if (sub.startsWith('uploads/') && m === 'DELETE') {
+      const f = path.basename(sub.slice('uploads/'.length));
+      const full = path.join(UPLOADS, f);
+      if (fs.existsSync(full)) fs.unlinkSync(full);
+      return send(res, 200, { ok: true });
+    }
+    if (sub === 'rsvp' && m === 'GET') return send(res, 200, readJSON(RSVP_FILE, []));
+    if (sub.startsWith('rsvp/') && m === 'DELETE') {
+      const id = sub.slice(5);
+      writeJSON(RSVP_FILE, readJSON(RSVP_FILE, []).filter(r => r.id !== id));
+      return send(res, 200, { ok: true });
+    }
+    if (sub === 'password' && m === 'POST') {
+      const b = await readBody(req);
+      if (!b.password || String(b.password).length < 6) return send(res, 400, { error: 'Mật khẩu cần ít nhất 6 ký tự' });
+      const salt = crypto.randomBytes(16).toString('hex');
+      config = { salt, hash: hashPw(b.password, salt) };
+      writeJSON(CONFIG_FILE, config);
+      return send(res, 200, { ok: true });
+    }
+    return send(res, 404, { error: 'Không tìm thấy' });
+  }
+
+  // --- tệp tĩnh ---
+  if (m !== 'GET' && m !== 'HEAD') return send(res, 405, 'Method not allowed');
+  if (p.startsWith('/uploads/')) return serveStatic(res, UPLOADS, p.slice('/uploads/'.length));
+  if (p === '/' ) return serveStatic(res, PUBLIC, 'index.html');
+  if (p === '/admin' || p === '/admin/') return serveStatic(res, PUBLIC, 'admin.html');
+  return serveStatic(res, PUBLIC, p.slice(1));
+}
+
+http.createServer((req, res) => {
+  handle(req, res).catch(err => {
+    console.error(err);
+    if (!res.headersSent) send(res, err.status || 500, { error: err.message || 'Lỗi máy chủ' });
+  });
+}).listen(PORT, () => {
+  console.log(`Thiệp cưới:  http://localhost:${PORT}`);
+  console.log(`Quản trị:    http://localhost:${PORT}/admin`);
+});

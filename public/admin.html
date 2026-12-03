@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quản trị thiệp cưới</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital@1&family=Montserrat:wght@400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<!-- Đăng nhập -->
+<div id="login" class="login" hidden>
+  <form id="loginForm" class="login-card">
+    <h1>Quản trị thiệp cưới</h1>
+    <input type="password" name="password" placeholder="Mật khẩu" autofocus required>
+    <button class="btn primary">Đăng nhập</button>
+    <p class="err" id="loginErr"></p>
+  </form>
+</div>
+
+<!-- Ứng dụng -->
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <div class="brand">Thiệp cưới<small>Trang quản trị</small></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <a href="/" target="_blank" class="btn ghost">Xem thiệp ↗</a>
+      <button id="logout" class="btn ghost">Đăng xuất</button>
+    </div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <h2 id="pageTitle"></h2>
+      <div class="actions">
+        <span id="status" class="status"></span>
+        <button id="saveBtn" class="btn primary">Lưu thay đổi</button>
+      </div>
+    </div>
+    <div id="page" class="page"></div>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<script src="/icons.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>

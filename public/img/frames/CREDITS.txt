@@ -1,0 +1,7 @@
+Nguon anh khung tranh (da tach nen, phu mau vang):
+- frame-main.webp     : "Empty-frame.png" - Wikimedia Commons, Public domain
+                        https://commons.wikimedia.org/wiki/File:Empty-frame.png
+- frame-oval.webp     : "Frame MET 4182.jpg" - The Metropolitan Museum of Art, CC0
+                        https://commons.wikimedia.org/wiki/File:Frame_MET_4182.jpg
+- frame-portrait.webp : "Louis XV Regency style frame MET SF-1975-1-2247.jpg" - The Met, CC0
+                        https://commons.wikimedia.org/wiki/File:Louis_XV_Regency_style_frame_MET_SF-1975-1-2247.jpg
