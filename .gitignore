@@ -4,6 +4,7 @@ data/rsvp.json
 data/config.json
 uploads/*
 !uploads/hero-*.mp4
+!uploads/1796138412520-4e478b20.mp3
 dist/
 build/
 .wrangler/
