@@ -12,7 +12,10 @@ async function init() {
   window.CONTENT = c;
 
   document.title = `${c.couple.bride} & ${c.couple.groom} — Thiệp cưới`;
-  for (const [k, v] of Object.entries(c.theme || {})) if (v) document.documentElement.style.setProperty(`--${k}`, v);
+  // Bật/tắt từng phần trên thiệp (Quản trị → ô "Hiển thị trên thiệp" ở mỗi mục). Chưa đặt = hiện.
+  const show = k => c.sections?.[k] !== false;
+  $$('[data-section]').forEach(el => { el.hidden = !show(el.dataset.section); });
+  if (show('theme')) for (const [k, v] of Object.entries(c.theme || {})) if (v) document.documentElement.style.setProperty(`--${k}`, v);
 
   $$('[data-text]').forEach(el => { el.textContent = get(c, el.dataset.text) ?? ''; });
   $$('[data-img]').forEach(el => { const u = c.images?.[el.dataset.img]; if (u) el.style.backgroundImage = `url("${encodeURI(u)}")`; });
@@ -51,7 +54,8 @@ async function init() {
   setupLightbox(imgs);
 
   setupCountdown(c.event?.datetime);
-  setupMusic(c.music);
+  const startMusic = show('music') ? setupMusic(c.music) : null;
+  setupOpener(c.opener, startMusic);
   setupFitNames();
   setupRsvp(c);
   setupReveal();
@@ -89,18 +93,29 @@ function setupLightbox(imgs) {
 
 // tên cô dâu & chú rể luôn nằm trên 1 dòng: thu nhỏ chữ khi màn hình hẹp (không phóng to quá cỡ gốc trong CSS)
 function setupFitNames() {
-  const els = $$('.hero-names, .signature, .names');
-  const fit = () => els.forEach(el => {
+  const els = $$('.hero-names, .signature, .names, .opener-names, .parents p[data-text]');
+  const fit = () => { els.forEach(fitOne); sameSize($$('.parents p[data-text]')); };
+  // 2 bên Nhà gái / Nhà trai dùng chung cỡ chữ (lấy cỡ nhỏ hơn) để trông cân đối
+  const sameSize = group => {
+    const min = Math.min(...group.map(el => parseFloat(getComputedStyle(el).fontSize)));
+    group.forEach(el => { el.style.fontSize = min + 'px'; });
+  };
+  const textWidth = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+  // "&" đứng giữa nên 2 cột tên rộng bằng nhau: cần chỗ = 2 × tên dài hơn + "&"
+  const splitWidth = el => {
+    const [a, amp, b] = el.children, ms = getComputedStyle(amp);
+    return 2 * Math.max(textWidth(a), textWidth(b)) + textWidth(amp) + parseFloat(ms.marginLeft) + parseFloat(ms.marginRight);
+  };
+  const fitOne = el => {
     el.style.fontSize = '';
     const cs = getComputedStyle(el), base = parseFloat(cs.fontSize);
     const p = el.parentElement, ps = getComputedStyle(p);
     const room = Math.min(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
       p.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight),
       document.documentElement.clientWidth - 40); // lưới/flex có thể nở theo chữ — giới hạn thêm theo bề ngang màn hình
-    const r = document.createRange(); r.selectNodeContents(el);
-    const need = r.getBoundingClientRect().width;
+    const need = el.classList.contains('names-split') ? splitWidth(el) : textWidth(el);
     if (room > 0 && need > room) el.style.fontSize = Math.floor(base * room / need * 0.97) + 'px';
-  });
+  };
   fit();
   document.fonts?.ready.then(fit);
   let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fit, 100); });
@@ -118,9 +133,15 @@ function setupMusic(m) {
     if (a.paused) { userPaused = false; a.play().catch(() => {}); } else { userPaused = true; a.pause(); }
     stopWaiting();
   };
-  // trình duyệt chỉ cho phát tiếng sau một cử chỉ thật (chạm, bấm, phím) — cuộn không tính
-  const GESTURES = ['pointerdown', 'touchend', 'click', 'keydown'];
-  const tryPlay = () => { if (!userPaused && a.paused) a.play().then(stopWaiting, () => {}); };
+  // thử phát khi khách cuộn / chạm / bấm / gõ phím. Trình duyệt nào cho phép phát khi cuộn thì nhạc lên ngay;
+  // trình duyệt chặn (đa số điện thoại) sẽ từ chối lặng lẽ và nhạc phát ở lần chạm đầu tiên.
+  const GESTURES = ['scroll', 'wheel', 'touchmove', 'pointerdown', 'touchend', 'click', 'keydown'];
+  let trying = false;
+  const tryPlay = () => {
+    if (trying || userPaused || !a.paused) return;
+    trying = true; // tránh gọi play() liên tục khi đang cuộn
+    a.play().then(stopWaiting, () => {}).finally(() => setTimeout(() => { trying = false; }, 400));
+  };
   function stopWaiting() { b.classList.remove('hint'); GESTURES.forEach(ev => removeEventListener(ev, tryPlay, true)); }
   if (m.autoplay) {
     a.volume = 0.6;
@@ -134,6 +155,28 @@ function setupMusic(m) {
     if (document.hidden) { wasPlaying = !a.paused; a.pause(); }
     else if (wasPlaying && !userPaused) a.play().catch(() => {});
   });
+  // gọi trực tiếp trong sự kiện bấm (vd. nút "Mở thiệp") — iPhone chỉ cho phát khi play() nằm ngay trong cú chạm
+  return () => { if (m.autoplay && !userPaused && a.paused) a.play().then(stopWaiting, () => {}); };
+}
+
+// màn hình mở thiệp: che trang cho tới khi khách bấm "Mở thiệp" → nhạc phát + hiệu ứng đầu trang chạy
+function setupOpener(o = {}, startMusic) {
+  if (o.enabled === false) return;
+  const el = $('#opener'), btn = $('#openerBtn');
+  $('#openerEyebrow').textContent = o.eyebrow ?? 'Trân trọng kính mời';
+  btn.textContent = o.button || 'Mở thiệp';
+  $('.opener-badge-img').src = $('#heroBadge').src || '/img/badge.svg';
+  el.hidden = false;
+  document.body.classList.add('gated');
+  scrollTo(0, 0);
+  btn.addEventListener('click', () => {
+    startMusic?.();
+    $('#heroVideo').play?.().catch(() => {});
+    el.classList.add('open');
+    document.body.classList.remove('gated');
+    setTimeout(() => { el.hidden = true; }, 1300);
+  }, { once: true });
+  setTimeout(() => btn.focus({ preventScroll: true }), 50);
 }
 
 function setupRsvp(c) {

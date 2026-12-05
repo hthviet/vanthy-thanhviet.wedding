@@ -35,6 +35,11 @@
     "frameOval": "/img/frames/frame-oval.webp",
     "framePortrait": "/img/frames/frame-portrait.webp"
   },
+  "opener": {
+    "enabled": true,
+    "eyebrow": "Trân trọng kính mời",
+    "button": "Mở thiệp"
+  },
   "hero": {
     "tagline": "Save the date",
     "buttonText": "RSVP",

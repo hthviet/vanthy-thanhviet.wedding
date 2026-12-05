@@ -12,6 +12,18 @@
 <body>
 <div id="loader"><span class="script">♡</span></div>
 
+<!-- Màn hình mở thiệp: cú bấm "Mở thiệp" là thao tác trình duyệt chấp nhận để phát nhạc -->
+<div id="opener" class="opener" hidden role="dialog" aria-label="Mở thiệp cưới">
+  <div class="bg" data-img="hero"></div>
+  <div class="opener-inner">
+    <div class="opener-badge"><img src="/img/badge.svg" alt="" class="opener-badge-img"><span class="mono mono-1" data-text="couple.brideInitial"></span><span class="mono mono-2" data-text="couple.groomInitial"></span></div>
+    <p class="opener-eyebrow" id="openerEyebrow"></p>
+    <h2 class="script opener-names names-split"><span data-text="couple.bride"></span><span class="amp">&amp;</span><span data-text="couple.groom"></span></h2>
+    <p class="opener-date" data-text="event.dateText"></p>
+    <button type="button" class="opener-btn" id="openerBtn"></button>
+  </div>
+</div>
+
 <button id="musicBtn" class="music-btn" hidden aria-label="Bật/tắt nhạc">
   <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
 </button>
@@ -31,15 +43,15 @@
   </a>
   <!-- tên + ngày ở giữa -->
   <div class="hero-center">
-    <h1 class="script hero-names"><span data-text="couple.bride"></span> &amp; <span data-text="couple.groom"></span></h1>
+    <h1 class="script hero-names names-split"><span data-text="couple.bride"></span><span class="amp">&amp;</span><span data-text="couple.groom"></span></h1>
     <p class="hero-meta"><span data-text="event.dateText"></span><i>|</i><span data-text="event.venueName"></span></p>
   </div>
   <!-- nút RSVP hình oval ở đáy -->
-  <a href="#rsvp" class="hero-rsvp" data-text="hero.buttonText"></a>
+  <a href="#rsvp" class="hero-rsvp" data-section="rsvp" data-text="hero.buttonText"></a>
 </header>
 
 <!-- WELCOME -->
-<section class="cream center pad">
+<section class="cream center pad" data-section="welcome">
   <h2 class="serif-title reveal" data-text="welcome.title"></h2>
   <div class="prose reveal" data-text="welcome.text"></div>
   <div class="monogram reveal">
@@ -52,7 +64,7 @@
 </section>
 
 <!-- COUNTDOWN -->
-<section class="olive center pad-sm">
+<section class="olive center pad-sm" data-section="countdown">
   <div class="countdown reveal" id="countdown">
     <div><b data-cd="d">0</b><small>Ngày</small></div>
     <div><b data-cd="h">0</b><small>Giờ</small></div>
@@ -61,10 +73,10 @@
   </div>
 </section>
 
-<div class="interlude"><div class="bg parallax" data-img="interlude1"></div></div>
+<div class="interlude" data-section="interlude"><div class="bg parallax" data-img="interlude1"></div></div>
 
 <!-- STORY -->
-<section class="story center">
+<section class="story center" data-section="story">
   <div class="bg" data-img="story"></div>
   <div class="story-inner">
     <p class="eyebrow light reveal" data-text="story.label"></p>
@@ -74,7 +86,7 @@
 </section>
 
 <!-- PARENTS -->
-<section class="cream center pad">
+<section class="cream center pad" data-section="parents">
   <div class="parents reveal">
     <div><p class="eyebrow small">Nhà gái</p><p data-text="couple.brideParents"></p></div>
     <div class="amp script">&amp;</div>
@@ -83,7 +95,7 @@
 </section>
 
 <!-- GHÉP ẢNH TRONG KHUNG TRANH -->
-<section class="collage" id="collage" aria-label="Ảnh cưới">
+<section class="collage" id="collage" data-section="collage" aria-label="Ảnh cưới">
   <div class="collage-stage">
     <div class="bg" data-img="interlude2"></div>
     <figure class="cf cf-main"><img class="cf-ph" data-src="collageMain" alt="" loading="lazy"><img class="cf-fr" data-src="frameMain" alt="" draggable="false"></figure>
@@ -94,7 +106,7 @@
 </section>
 
 <!-- DATE & VENUE -->
-<section class="venue">
+<section class="venue" data-section="venue">
   <div class="venue-img"><div class="bg" data-img="venue"></div></div>
   <div class="venue-card cream center">
     <h2 class="serif-title reveal" data-text="details.title"></h2>
@@ -107,7 +119,7 @@
 </section>
 
 <!-- CEREMONY / RECEPTION -->
-<section class="cream center pad">
+<section class="cream center pad" data-section="ceremony">
   <div class="two-col">
     <div class="reveal"><p class="eyebrow small" data-text="details.ceremonyTitle"></p><p class="time" data-text="details.ceremonyTime"></p><p class="prose" data-text="details.ceremonyNote"></p></div>
     <div class="reveal"><p class="eyebrow small" data-text="details.receptionTitle"></p><p class="time" data-text="details.receptionTime"></p><p class="prose" data-text="details.receptionNote"></p></div>
@@ -115,7 +127,7 @@
 </section>
 
 <!-- TRAVEL -->
-<section class="cream center pad top-0">
+<section class="cream center pad top-0" data-section="travel">
   <h2 class="serif-title reveal" data-text="travel.title"></h2>
   <div class="two-col">
     <div class="reveal"><p class="eyebrow small" data-text="travel.parkingTitle"></p><p class="prose" data-text="travel.parking"></p></div>
@@ -127,13 +139,13 @@
 </section>
 
 <!-- SCHEDULE -->
-<section class="cream center pad top-0">
+<section class="cream center pad top-0" data-section="schedule">
   <h2 class="serif-title reveal" data-text="schedule.title"></h2>
   <div class="timeline" id="timeline"></div>
 </section>
 
 <!-- RSVP -->
-<section class="rsvp center" id="rsvp">
+<section class="rsvp center" id="rsvp" data-section="rsvp">
   <div class="bg" data-img="rsvp"></div>
   <div class="rsvp-card reveal">
     <p class="eyebrow small" data-text="rsvp.label"></p>
@@ -158,7 +170,7 @@
 </section>
 
 <!-- NOTES -->
-<section class="brown center pad">
+<section class="brown center pad" data-section="notes">
   <div class="notes">
     <div class="reveal"><h3 class="serif-title sm light" data-text="notes.childrenTitle"></h3><p class="prose light" data-text="notes.children"></p></div>
     <div class="reveal"><h3 class="serif-title sm light" data-text="notes.attireTitle"></h3><p class="prose light" data-text="notes.attire"></p><div class="swatches" id="swatches"></div></div>
@@ -166,7 +178,7 @@
 </section>
 
 <!-- GIFT -->
-<section class="cream center pad">
+<section class="cream center pad" data-section="gift">
   <h2 class="serif-title reveal" data-text="notes.giftTitle"></h2>
   <p class="prose narrow reveal" data-text="notes.gift"></p>
   <div class="gift reveal">
@@ -176,7 +188,7 @@
 </section>
 
 <!-- GALLERY -->
-<section class="olive center pad">
+<section class="olive center pad" data-section="gallery">
   <h2 class="serif-title light reveal" data-text="gallery.title"></h2>
   <div class="gallery" id="gallery"></div>
 </section>

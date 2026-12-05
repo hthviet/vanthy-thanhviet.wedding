@@ -101,6 +101,8 @@ const PAGES = [
     { title: 'Liên hệ', fields: [['event.contactEmail', 'Email'], ['event.contactPhone', 'Số điện thoại']] },
   ] },
   { id: 'texts', title: 'Lời chào & Chuyện tình', groups: [
+    { title: 'Màn hình mở thiệp', hint: 'Khách bấm nút để mở thiệp — đây cũng là lúc nhạc nền bắt đầu phát (trình duyệt chỉ cho phát nhạc sau một cú chạm).',
+      fields: [['opener.enabled', 'Hiện màn hình mở thiệp', 'checkbox'], ['opener.eyebrow', 'Dòng chữ nhỏ trên tên'], ['opener.button', 'Chữ trên nút']] },
     { title: 'Đầu trang', fields: [['hero.tagline', 'Dòng chữ nhỏ trên tên'], ['hero.buttonText', 'Chữ trên nút']] },
     { title: 'Lời chào', fields: [['welcome.title', 'Tiêu đề', 'textarea-sm'], ['welcome.text', 'Nội dung', 'textarea'], ['welcome.signoff', 'Dòng ký tên']] },
     { title: 'Chuyện tình yêu', fields: [['story.label', 'Nhãn nhỏ'], ['story.title', 'Tiêu đề', 'textarea-sm'], ['story.text', 'Nội dung', 'textarea'], ['story.collageText', 'Chữ viết tay trên ảnh khung tranh']] },
@@ -356,6 +358,7 @@ async function renderGuests() {
     const id = e.target.dataset.id; if (!id || !confirm('Xoá phản hồi này?')) return;
     await api('/api/admin/rsvp/' + id, { method: 'DELETE' }); renderGuests();
   };
+  addShowBox('guests');
 }
 
 // ---------- trang Tài khoản ----------
@@ -379,17 +382,42 @@ function renderAccount() {
 }
 
 // ---------- điều hướng ----------
-function go(id) {
+// Bật/tắt các phần trên thiệp, theo từng mục quản trị: [khoá trong content.sections, mô tả]
+const SECTIONS = {
+  images: [['interlude', 'Ảnh chuyển cảnh (giữa đồng hồ đếm ngược và chuyện tình)'], ['collage', 'Ảnh ghép trong khung tranh']],
+  gallery: [['gallery', 'Album ảnh']],
+  couple: [['parents', 'Gia đình hai bên (Nhà gái & Nhà trai)']],
+  event: [['countdown', 'Đồng hồ đếm ngược'], ['venue', 'Ngày & địa điểm (kèm bản đồ)']],
+  texts: [['welcome', 'Lời chào'], ['story', 'Chuyện tình yêu']],
+  details: [['ceremony', 'Lễ & Tiệc'], ['travel', 'Đường đi & nơi lưu trú']],
+  schedule: [['schedule', 'Lịch trình trong ngày']],
+  rsvpcfg: [['rsvp', 'Phần xác nhận tham dự (form và nút RSVP ở đầu trang)'], ['notes', 'Ghi chú (trẻ em, trang phục)'], ['gift', 'Mừng cưới (tài khoản, mã QR)']],
+  music: [['music', 'Nhạc nền (nút nhạc và tự phát)']],
+  theme: [['theme', 'Dùng bảng màu tuỳ chỉnh (tắt = màu mặc định của thiệp)']],
+  guests: [['rsvp', 'Nhận xác nhận tham dự từ khách (tắt = ẩn form, khách không gửi được)']],
+};
+const ALL_SECTIONS = [...new Set(Object.values(SECTIONS).flat().map(([k]) => k))];
+
+function showBoxHTML(id) {
+  const items = SECTIONS[id];
+  if (!items) return '';
+  return `<div class="card show-box"><h3>Hiển thị trên thiệp</h3><p class="hint">Tắt để ẩn phần đó khỏi thiệp — nội dung vẫn được giữ lại, bật lại là hiện như cũ. Nhớ bấm <b>Lưu thay đổi</b>.</p>
+    <div class="show-list">${items.map(([k, label]) => `<label class="switch"><input type="checkbox" data-path="sections.${k}" ${state.sections[k] !== false ? 'checked' : ''}><span class="knob"></span><span>${esc(label)}</span></label>`).join('')}</div></div>`;
+}
+
+async function go(id) {
   current = id;
   const page = PAGES.find(p => p.id === id);
   $('#pageTitle').textContent = page.title;
   $$('#nav button').forEach(b => b.classList.toggle('active', b.dataset.id === id));
-  $('#saveBtn').hidden = !!page.noSave;
+  $('#saveBtn').hidden = !!page.noSave && !SECTIONS[id];
   $('#page').onclick = $('#page').oninput = null;
-  (page.render || renderGroups)(page);
   location.hash = id;
   scrollTo(0, 0);
+  await (page.render || renderGroups)(page);
+  addShowBox(id);
 }
+function addShowBox(id) { if (current === id && !$('#page .show-box')) $('#page').insertAdjacentHTML('afterbegin', showBoxHTML(id)); }
 
 async function save() {
   const b = $('#saveBtn'); b.disabled = true; b.textContent = 'Đang lưu…';
@@ -404,6 +432,8 @@ async function start() {
   $('#login').hidden = true; $('#app').hidden = false;
   state = await api('/api/content');
   state.images ??= {};
+  state.opener = { enabled: true, eyebrow: 'Trân trọng kính mời', button: 'Mở thiệp', ...state.opener }; // mặc định: bật
+  state.sections = { ...Object.fromEntries(ALL_SECTIONS.map(k => [k, true])), ...state.sections }; // mặc định: hiện tất cả
   $('#nav').innerHTML = PAGES.map(p => `<button data-id="${p.id}">${p.title}</button>`).join('');
   $('#nav').onclick = e => { if (e.target.dataset.id) go(e.target.dataset.id); };
   $('#saveBtn').onclick = save;

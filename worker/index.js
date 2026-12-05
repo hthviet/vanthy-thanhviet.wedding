@@ -50,6 +50,7 @@ async function api(req, env, url) {
   if (p === '/api/content' && m === 'GET') return json((await kvGet(env, 'content')) || DEFAULT_CONTENT);
 
   if (p === '/api/rsvp' && m === 'POST') {
+    if ((await kvGet(env, 'content'))?.sections?.rsvp === false) return json({ error: 'Thiệp hiện không nhận xác nhận tham dự' }, 403);
     const b = await readJson(req);
     const name = String(b.name || '').trim().slice(0, 120);
     if (!name) return json({ error: 'Vui lòng nhập họ tên' }, 400);

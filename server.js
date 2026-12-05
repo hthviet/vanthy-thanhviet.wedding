@@ -143,6 +143,7 @@ async function handle(req, res) {
   if (p === '/api/content' && m === 'GET') return send(res, 200, readJSON(CONTENT_FILE, {}));
 
   if (p === '/api/rsvp' && m === 'POST') {
+    if (readJSON(CONTENT_FILE, {}).sections?.rsvp === false) return send(res, 403, { error: 'Thiệp hiện không nhận xác nhận tham dự' });
     const b = await readBody(req);
     const name = String(b.name || '').trim().slice(0, 120);
     if (!name) return send(res, 400, { error: 'Vui lòng nhập họ tên' });
