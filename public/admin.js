@@ -74,6 +74,8 @@ const IMAGE_SLOTS = [
   ['heroBadge', 'Huy hiệu trên đỉnh header', 'Ảnh PNG nền trong suốt, tỉ lệ ~3:4. Chữ cái đầu tên được đặt chồng lên.', true],
   ['interlude1', 'Ảnh chuyển cảnh 1', 'Sau phần lời chào — hiệu ứng parallax.'],
   ['story', 'Nền "Chuyện tình yêu"', 'Ảnh tối màu sẽ giúp chữ dễ đọc hơn.'],
+  ['binder', 'Ảnh cuốn sổ "Chuyện tình yêu"', 'PNG sổ còng mở đôi (~1600×930). Chỉ hiện trang bên phải có vòng còng. Để trống thì dùng cuốn sổ vẽ sẵn.', true],
+  ['storyPhoto', 'Ảnh trong cuốn sổ "Chuyện tình yêu"', 'Ảnh dọc, tỉ lệ ~9:16. Chưa chọn thì dùng ảnh dọc của phần ghép ảnh.'],
   ['interlude2', 'Nền phần ghép ảnh khung tranh', 'Sau phần hai gia đình. Ảnh tối màu (tường treo tranh, nền gỗ…) giúp khung vàng nổi bật.'],
   ['collageMain', 'Ghép ảnh — khung giữa (ngang)', 'Ảnh ngang tỉ lệ ~3:2. Dòng chữ viết tay nằm đè lên ảnh này.'],
   ['collageOval', 'Ghép ảnh — khung oval (trên)', 'Ảnh gần vuông, chủ thể ở giữa.'],
@@ -81,7 +83,8 @@ const IMAGE_SLOTS = [
   ['frameMain', 'Khung tranh giữa', 'PNG/WebP nền trong suốt, ô giữa trong suốt. Khung mặc định: khung mạ vàng, phạm vi công cộng (Wikimedia Commons).', true],
   ['frameOval', 'Khung tranh oval', 'PNG/WebP nền trong suốt. Mặc định: khung oval The Met (CC0).', true],
   ['framePortrait', 'Khung tranh dọc', 'PNG/WebP nền trong suốt. Mặc định: khung Louis XV Regency, The Met (CC0).', true],
-  ['venue', 'Ảnh địa điểm', 'Hiển thị đen trắng bên cạnh ngày & địa điểm.'],
+  ['venueBg', 'Nền phần "Ngày & Địa điểm"', 'Ảnh ngang rộng (dải ảnh ~3.7:1), phần giữa ảnh nằm sau khung chữ. Để trống thì dùng ảnh bìa.'],
+  ['venue', 'Khung chữ "Ngày & Địa điểm"', 'PNG nền trong suốt, tỉ lệ ~3:4 (VD: tấm bảng viền lượn). Để trống thì dùng khung vẽ sẵn.', true],
   ['rsvp', 'Nền phần xác nhận tham dự', 'Phía sau tấm thiệp RSVP.'],
   ['footer', 'Nền chân trang', 'Phần cuối thiệp.'],
   ['qrBride', 'Mã QR mừng cưới — Nhà gái', 'Ảnh vuông.', true],
@@ -96,7 +99,7 @@ const PAGES = [
     { title: 'Gia đình', fields: [['couple.brideParents', 'Bố mẹ cô dâu'], ['couple.groomParents', 'Bố mẹ chú rể']] },
   ] },
   { id: 'event', title: 'Ngày & Địa điểm', groups: [
-    { title: 'Thời gian', fields: [['event.datetime', 'Ngày giờ (dùng cho đồng hồ đếm ngược)', 'datetime'], ['event.dateText', 'Ngày hiển thị'], ['event.lunarText', 'Ngày âm lịch']] },
+    { title: 'Thời gian', fields: [['event.datetime', 'Ngày giờ (dùng cho đồng hồ đếm ngược)', 'datetime'], ['event.dateLabel', 'Chữ lớn trên khung (dòng 1) — VD: Date / Ngày cưới'], ['event.venueLabel', 'Chữ lớn trên khung (dòng 2) — VD: Venue / Địa điểm'], ['event.dateText', 'Ngày hiển thị'], ['event.lunarText', 'Ngày âm lịch']] },
     { title: 'Địa điểm', fields: [['event.venueName', 'Tên địa điểm'], ['event.venueAddress', 'Địa chỉ'], ['event.mapUrl', 'Link Google Maps', 'url']] },
     { title: 'Liên hệ', fields: [['event.contactEmail', 'Email'], ['event.contactPhone', 'Số điện thoại']] },
   ] },
@@ -188,7 +191,7 @@ document.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.mirror) { set(state, el.dataset.mirror, el.value); const c = $(`[data-path="${CSS.escape(el.dataset.mirror)}"]`); if (c && /^#[0-9a-f]{6}$/i.test(el.value)) c.value = el.value; markDirty(); return; }
   if (!el.dataset.path) return;
-  set(state, el.dataset.path, el.type === 'checkbox' ? el.checked : el.value);
+  set(state, el.dataset.path, el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value);
   const m = $(`[data-mirror="${CSS.escape(el.dataset.path)}"]`); if (m) m.value = el.value;
   if (el.tagName === 'SELECT' && el.dataset.path.endsWith('.icon')) { const svg = el.closest('.list-row')?.querySelector('.icon-prev'); if (svg) svg.innerHTML = ICONS[el.value] || ''; }
   markDirty();
@@ -203,6 +206,28 @@ const HERO_SCENES = [
   { id: 'C', name: 'Đồng cỏ núi tuyết', desc: 'Đồng hoa, núi tuyết và hồ phía sau', video: '/uploads/hero-scene-c-16739526.mp4', pos: 'center 40%' },
   { id: 'D', name: 'Hoa hồng đung đưa', desc: 'Hoa cánh bướm sát ống kính, núi xa', video: '/uploads/hero-scene-d-14215801.mp4', pos: 'center 50%' },
 ];
+// ---------- khung tranh: dò "ô đặt ảnh" bên trong ảnh khung ----------
+// Khung trong suốt ở giữa → ảnh nằm dưới khung. Khung có sẵn tranh/nền giấy ở giữa → tìm vùng ít màu (không phải viền vàng) và đặt ảnh đè lên.
+const FRAME_PHOTO = { frameMain: 'collageMain', frameOval: 'collageOval', framePortrait: 'collagePortrait' };
+const winStyle = b => `left:${b.l}%;top:${b.t}%;width:${b.w}%;height:${b.h}%;border-radius:${b.round ? '50%' : '2px'};z-index:${b.top ? 2 : 0}`;
+function frameBoxHTML(k) {
+  const b = state.frames?.[k];
+  const sl = (f, label) => `<label class="fb-row"><span>${label}</span><input type="range" min="${f === 'w' || f === 'h' ? 5 : -10}" max="${f === 'w' || f === 'h' ? 110 : 90}" step="0.1" data-path="frames.${k}.${f}" value="${b[f]}"><output>${b[f]}%</output></label>`;
+  return `<div class="frame-box">
+    ${b ? `<div class="fr-prev"><img src="${esc(state.images[k] || '')}" alt=""><div class="fr-win" style="${winStyle(b)};background-image:url('${esc(state.images[FRAME_PHOTO[k]] || '')}')"></div></div>
+      ${sl('l', 'Trái')}${sl('t', 'Trên')}${sl('w', 'Rộng')}${sl('h', 'Cao')}
+      <label class="check"><input type="checkbox" data-path="frames.${k}.round" ${b.round ? 'checked' : ''}> Ô ảnh hình tròn / oval</label>
+      <label class="check"><input type="checkbox" data-path="frames.${k}.top" ${b.top ? 'checked' : ''}> Ảnh nằm đè lên khung (khung có nền ở giữa)</label>` : ''}
+    <div class="row"><button class="btn sm" data-detect="${k}">${b ? 'Dò lại ô đặt ảnh' : 'Dò ô đặt ảnh trong khung'}</button>${b ? `<button class="btn sm" data-undetect="${k}">Dùng vị trí mặc định</button>` : ''}</div>
+  </div>`;
+}
+async function autoFrame(k) {
+  const b = await detectWindow(state.images[k]).catch(() => null);
+  state.frames ??= {};
+  if (b) state.frames[k] = b; else delete state.frames[k];
+  markDirty(); return b;
+}
+
 function renderImages() {
   state.hero ??= {};
   const vid = state.hero.video || '';
@@ -240,6 +265,7 @@ function renderImages() {
         <div class="body"><b>${t}</b><small>${h}</small>
           <input class="inp" type="text" data-path="images.${k}" value="${esc(state.images[k] || '')}" placeholder="Đường dẫn ảnh">
           <div class="row"><button class="btn sm primary" data-up="${k}">⤒ Tải ảnh</button><button class="btn sm" data-view="${k}">Xem</button></div>
+          ${k in FRAME_PHOTO ? frameBoxHTML(k) : ''}
         </div>
       </div>`).join('')}</div></div>`;
   $('#page').onclick = async e => {
@@ -259,6 +285,12 @@ function renderImages() {
       try { state.hero.video = await uploadFile(f); state.hero.videoPos = ''; markDirty(); toast('Đã tải video — bấm Lưu để áp dụng'); } catch (err) { toast(err.message, true); }
       return renderImages();
     }
+    if (b.dataset.detect) {
+      const r = await autoFrame(b.dataset.detect);
+      toast(r ? 'Đã dò ô đặt ảnh — chỉnh thêm nếu cần, rồi bấm Lưu' : 'Không tìm thấy ô ở giữa khung — đang dùng vị trí mặc định', !r);
+      return renderImages();
+    }
+    if (b.dataset.undetect) { delete state.frames[b.dataset.undetect]; markDirty(); return renderImages(); }
     if (!b.dataset.up) return;
     const k = b.dataset.up; const [file] = await pickFiles(); if (!file) return;
     const slot = $(`[data-slot="${k}"] .preview`); slot.insertAdjacentHTML('beforeend', '<div class="busy">Đang tải…</div>');
@@ -267,6 +299,7 @@ function renderImages() {
       state.images[k] = url; markDirty();
       slot.style.backgroundImage = `url('${url}')`; $(`[data-path="images.${k}"]`).value = url;
       toast('Đã tải ảnh lên — bấm Lưu để áp dụng');
+      if (k in FRAME_PHOTO) { const r = await autoFrame(k); if (!r) toast('Đã tải khung, nhưng không dò được ô đặt ảnh — dùng vị trí mặc định', true); return renderImages(); }
     } catch (err) { toast(err.message, true); }
     slot.querySelector('.busy')?.remove();
   };
@@ -276,7 +309,14 @@ function renderImages() {
     p.onmouseenter = () => v.play().catch(() => {});
     p.onmouseleave = () => v.pause();
   });
-  $('#page').oninput = e => { const [g, k] = (e.target.dataset.path || '').split('.'); if (g === 'images' && k) $(`[data-slot="${k}"] .preview`).style.backgroundImage = `url('${e.target.value}')`; };
+  const syncFrame = e => {
+    const [g, k] = (e.target.dataset.path || '').split('.'); if (g !== 'frames') return;
+    const box = e.target.closest('.frame-box'), b = state.frames[k];
+    box.querySelector('.fr-win').style.cssText += ';' + winStyle(b);
+    if (e.target.type === 'range') e.target.nextElementSibling.textContent = b[e.target.dataset.path.split('.')[2]] + '%';
+  };
+  $('#page').onchange = syncFrame;
+  $('#page').oninput = e => { syncFrame(e); const [g, k] = (e.target.dataset.path || '').split('.'); if (g === 'images' && k) $(`[data-slot="${k}"] .preview`).style.backgroundImage = `url('${e.target.value}')`; };
 }
 
 // ---------- trang Album ----------
@@ -333,24 +373,26 @@ async function renderGuests() {
   const list = await api('/api/admin/rsvp');
   const yes = list.filter(r => r.attending === 'yes');
   const side = { bride: 'Nhà gái', groom: 'Nhà trai', '': '—' };
+  const vegText = r => !r.veg ? '—' : r.veg >= r.guests ? (r.guests > 1 ? `Cả ${r.guests} người` : 'Có') : `${r.veg} suất`;
   $('#page').innerHTML = `
     <div class="stats">
       <div class="stat"><b>${list.length}</b><span>Phản hồi</span></div>
       <div class="stat"><b>${yes.length}</b><span>Sẽ tham dự</span></div>
       <div class="stat"><b>${yes.reduce((s, r) => s + (r.guests || 1), 0)}</b><span>Tổng số khách</span></div>
+      <div class="stat"><b>${yes.reduce((s, r) => s + (r.veg || 0), 0)}</b><span>Suất ăn chay</span></div>
       <div class="stat"><b>${list.length - yes.length}</b><span>Không tham dự</span></div>
     </div>
     <p style="margin-bottom:12px"><button class="btn" id="csv">⤓ Xuất Excel (CSV)</button> <button class="btn" id="reload">↻ Tải lại</button></p>
-    <div style="overflow:auto"><table><thead><tr><th>Thời gian</th><th>Họ tên</th><th>SĐT</th><th>Tham dự</th><th>Số người</th><th>Khách của</th><th>Lời chúc</th><th></th></tr></thead><tbody>
+    <div style="overflow:auto"><table><thead><tr><th>Thời gian</th><th>Họ tên</th><th>SĐT</th><th>Tham dự</th><th>Số người</th><th>Ăn chay</th><th>Khách của</th><th>Lời chúc</th><th></th></tr></thead><tbody>
     ${list.slice().reverse().map(r => `<tr><td>${new Date(r.createdAt).toLocaleString('vi-VN')}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.phone)}</td>
-      <td><span class="tag ${r.attending}">${r.attending === 'yes' ? 'Có' : 'Không'}</span></td><td>${r.guests}</td><td>${side[r.side || '']}</td>
-      <td style="max-width:320px;white-space:pre-line">${esc(r.message)}</td><td><button class="btn sm danger" data-id="${r.id}">Xoá</button></td></tr>`).join('') || '<tr><td colspan="8" style="text-align:center;color:#999;padding:30px">Chưa có phản hồi nào</td></tr>'}
+      <td><span class="tag ${r.attending}">${r.attending === 'yes' ? 'Có' : 'Không'}</span></td><td>${r.guests}</td><td>${vegText(r)}</td><td>${side[r.side || '']}</td>
+      <td style="max-width:320px;white-space:pre-line">${esc(r.message)}</td><td><button class="btn sm danger" data-id="${r.id}">Xoá</button></td></tr>`).join('') || '<tr><td colspan="9" style="text-align:center;color:#999;padding:30px">Chưa có phản hồi nào</td></tr>'}
     </tbody></table></div>`;
   $('#reload').onclick = renderGuests;
   $('#csv').onclick = () => {
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Thời gian', 'Họ tên', 'SĐT', 'Tham dự', 'Số người', 'Khách của', 'Lời chúc'],
-      ...list.map(r => [new Date(r.createdAt).toLocaleString('vi-VN'), r.name, r.phone, r.attending === 'yes' ? 'Có' : 'Không', r.guests, side[r.side || ''], r.message])];
+    const rows = [['Thời gian', 'Họ tên', 'SĐT', 'Tham dự', 'Số người', 'Suất chay', 'Khách của', 'Lời chúc'],
+      ...list.map(r => [new Date(r.createdAt).toLocaleString('vi-VN'), r.name, r.phone, r.attending === 'yes' ? 'Có' : 'Không', r.guests, r.veg || 0, side[r.side || ''], r.message])];
     const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'danh-sach-khach.csv'; a.click();
   };
@@ -421,7 +463,7 @@ function addShowBox(id) { if (current === id && !$('#page .show-box')) $('#page'
 
 async function save() {
   const b = $('#saveBtn'); b.disabled = true; b.textContent = 'Đang lưu…';
-  try { await api('/api/admin/content', { method: 'PUT', body: JSON.stringify(state) }); markDirty(false); toast('Đã lưu! Thiệp đã được cập nhật.'); }
+  try { const r = await api('/api/admin/content', { method: 'PUT', body: JSON.stringify(state) }); if (r.rev) state._rev = r.rev; markDirty(false); toast('Đã lưu! Thiệp đã được cập nhật.'); }
   catch (err) { toast(err.message, true); }
   b.disabled = false; b.textContent = 'Lưu thay đổi';
 }

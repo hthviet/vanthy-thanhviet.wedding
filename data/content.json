@@ -1,0 +1,207 @@
+{
+  "couple": {
+    "bride": "Vân Thy",
+    "groom": "Thanh Việt",
+    "brideInitial": "T",
+    "groomInitial": "V",
+    "brideParents": "Ông Phạm Văn Hạo và Bà Hứa Thị Ngọc Trinh",
+    "groomParents": "Ông Huỳnh Thanh Vân và Bà Châu Kim Thủy"
+  },
+  "event": {
+    "datetime": "2027-01-09T18:00",
+    "dateText": "09 . 01 . 2027",
+    "lunarText": "Nhằm ngày 02 tháng 12 năm Bính Ngọ",
+    "venueName": "Sảnh Nora 2 - White Palace",
+    "venueAddress": "59 Võ Văn Kiệt, An Lạc, Hồ Chí Minh",
+    "mapUrl": "https://maps.app.goo.gl/Gt9agHpQNwgCam958",
+    "contactEmail": "huynhthanhviet@outlook.com",
+    "contactPhone": "0978203708"
+  },
+  "images": {
+    "hero": "/img/ph-hero.svg",
+    "interlude1": "/uploads/1796437500243-ae0ec6ca.webp",
+    "story": "/uploads/1796437725767-30f8eda1.jpg",
+    "interlude2": "/uploads/1796437639932-52d16dcb.webp",
+    "venue": "/uploads/1796441751305-dd355506.png",
+    "rsvp": "/img/ph-field.svg",
+    "footer": "/img/ph-meadow.svg",
+    "qrBride": "/img/ph-qr.svg",
+    "qrGroom": "/img/ph-qr.svg",
+    "heroBadge": "/img/badge.svg",
+    "collageMain": "/uploads/1796437768540-bc155bd2.jpg",
+    "collageOval": "/uploads/1796437798342-3e54cdc9.jpg",
+    "collagePortrait": "/uploads/1796437787758-2b752b93.jpg",
+    "frameMain": "/img/frames/frame-main.webp",
+    "frameOval": "/uploads/1796437622528-8c167b8a.png",
+    "framePortrait": "/uploads/1796437877130-c0147da5.png",
+    "storyPhoto": "/uploads/1796437747622-1313b978.jpg",
+    "binder": "/uploads/story-binder.png"
+  },
+  "opener": {
+    "enabled": true,
+    "eyebrow": "Save The Date",
+    "button": "Mở thiệp"
+  },
+  "hero": {
+    "tagline": "Save the date",
+    "buttonText": "RSVP",
+    "video": "/uploads/hero-scene-d-14215801.mp4",
+    "flowers": true,
+    "vintage": true,
+    "videoPos": "center 50%"
+  },
+  "welcome": {
+    "title": "Thật vui vì\nbạn ở đây.",
+    "text": "Thật ý nghĩa khi được chia sẻ khoảnh khắc này cùng những người chúng mình yêu thương nhất. Nơi đây lưu giữ mọi thông tin về ngày cưới, mong rằng sẽ giúp bạn thật dễ dàng và háo hức cùng chúng mình đếm ngược đến ngày vui.\n\nChúng mình rất mong được gặp bạn, cùng nhau chung vui và tạo nên những kỷ niệm thật đẹp.",
+    "signoff": "with love"
+  },
+  "story": {
+    "label": "our love story",
+    "title": "Tình yêu đã nảy mầm nơi đây, dịu dàng và rực rỡ.",
+    "text": "Có những câu chuyện tình đến thật vội vàng… còn chuyện của chúng mình thì nở chậm rãi, như những đóa hoa dại vươn mình đón nắng.\n\nNhững cuộc trò chuyện dần trở thành sự bình yên, và rồi chúng mình trở thành chốn dừng chân yêu thích nhất của nhau. Qua từng tiếng cười, từng ngày bên nhau, gốc rễ ấy lại càng thêm sâu.\n\nGiờ đây, chúng mình cùng bước sang chương mới — vẫn đang lớn lên cùng nhau. Và giữa cả một cánh đồng bao la, chúng mình sẽ luôn tìm thấy đường về bên nhau.",
+    "collageText": ""
+  },
+  "details": {
+    "title": "Yêu say đắm",
+    "ceremonyTitle": "Lễ thành hôn",
+    "ceremonyTime": "17:00",
+    "ceremonyNote": "Vui lòng có mặt lúc 16:45 để ổn định chỗ ngồi. Tiệc nhẹ và champagne ngay sau buổi lễ.",
+    "receptionTitle": "Tiệc cưới",
+    "receptionTime": "18:30",
+    "receptionNote": "Tiếp nối là phát biểu và cắt bánh. Tiệc tối kéo dài đến khuya."
+  },
+  "travel": {
+    "title": "Đường đến",
+    "parkingTitle": "Gửi xe",
+    "parking": "Khu vực gửi xe có sẵn ngay trong khuôn viên. Sẽ có biển chỉ dẫn và nhân viên hướng dẫn khi bạn đến.",
+    "transportTitle": "Di chuyển",
+    "transport": "Để thuận tiện, chúng mình khuyên bạn nên đặt xe trước để việc đến và về được suôn sẻ.",
+    "stayTitle": "Nơi lưu trú",
+    "stayText": "Nếu ở xa, bạn có thể nghỉ lại gần địa điểm để thuận tiện di chuyển và tận hưởng một cuối tuần thư thái.",
+    "stays": [
+      {
+        "name": "Khách sạn Riverside",
+        "place": "Quận 2, TP. Hồ Chí Minh",
+        "url": "https://example.com"
+      },
+      {
+        "name": "The Garden Inn",
+        "place": "Thủ Đức, TP. Hồ Chí Minh",
+        "url": "https://example.com"
+      }
+    ]
+  },
+  "schedule": {
+    "title": "Lịch trình",
+    "items": [
+      {
+        "time": "16:30",
+        "label": "Đón khách",
+        "icon": "car"
+      },
+      {
+        "time": "17:00",
+        "label": "Lễ thành hôn",
+        "icon": "church"
+      },
+      {
+        "time": "17:30",
+        "label": "Cocktail",
+        "icon": "glass"
+      },
+      {
+        "time": "18:00",
+        "label": "Chụp ảnh",
+        "icon": "camera"
+      },
+      {
+        "time": "18:30",
+        "label": "Cắt bánh",
+        "icon": "cake"
+      },
+      {
+        "time": "19:00",
+        "label": "Tiệc tối",
+        "icon": "dinner"
+      },
+      {
+        "time": "20:45",
+        "label": "Khiêu vũ",
+        "icon": "music"
+      },
+      {
+        "time": "22:00",
+        "label": "Tiễn khách",
+        "icon": "heart"
+      }
+    ]
+  },
+  "rsvp": {
+    "title": "Xác nhận tham dự",
+    "label": "Kindly respond",
+    "text": "Vui lòng phản hồi trước ngày 01 . 01 . 2027 để chúng mình chuẩn bị chu đáo nhất.",
+    "thanks": "Cảm ơn bạn! Chúng mình đã nhận được phản hồi."
+  },
+  "notes": {
+    "childrenTitle": "Trẻ em",
+    "children": "Để mọi người thư giãn và tận hưởng trọn vẹn buổi tối, tiệc cưới xin dành cho người lớn. Cảm ơn bạn đã thông cảm.",
+    "attireTitle": "Trang phục",
+    "attire": "Rất mong bạn chọn trang phục tông nâu, xanh rêu, be và kem — chất liệu nhẹ, phom dáng mềm mại, gam màu đất.",
+    "colors": [
+      "#66371b",
+      "#8a7b6b",
+      "#7a6f35",
+      "#464f25"
+    ],
+    "giftTitle": "Mừng cưới",
+    "gift": "Sự hiện diện của bạn là món quà quý giá nhất. Nếu muốn gửi thêm lời chúc, chúng mình xin trân trọng cảm ơn.",
+    "brideBank": "Vietcombank · 0123456789 · NGUYEN LAN ANH",
+    "groomBank": "Techcombank · 9876543210 · LE MINH DUC"
+  },
+  "gallery": {
+    "title": "Album ảnh",
+    "images": [
+      "/uploads/1796436748924-6fc53b71.jpg",
+      "/uploads/1796436754186-d68b1f2d.jpg",
+      "/uploads/1796436772653-01942fbf.jpg",
+      "/uploads/1796436758526-94d5474f.jpg",
+      "/uploads/1796436781078-bb0200b3.jpg",
+      "/uploads/1796436960525-55581605.jpg",
+      "/uploads/1796436975071-672b81f6.jpg",
+      "/uploads/1796436999339-6edc4111.jpg",
+      "/uploads/1796436986154-7fc770a4.jpg"
+    ]
+  },
+  "footer": {
+    "text": "Với tất cả yêu thương và biết ơn, chúng mình rất mong được chung vui cùng bạn."
+  },
+  "music": {
+    "url": "/uploads/1796138412520-4e478b20.mp3",
+    "autoplay": true
+  },
+  "theme": {
+    "cream": "#dcd7cc",
+    "sage": "#61763a",
+    "olive": "#464f25",
+    "brown": "#342510"
+  },
+  "sections": {
+    "interlude": true,
+    "collage": true,
+    "gallery": true,
+    "parents": true,
+    "countdown": true,
+    "venue": true,
+    "welcome": true,
+    "story": true,
+    "ceremony": false,
+    "travel": false,
+    "schedule": false,
+    "rsvp": true,
+    "notes": false,
+    "gift": true,
+    "music": true,
+    "theme": true
+  },
+  "_rev": 5
+}

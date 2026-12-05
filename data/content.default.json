@@ -15,14 +15,16 @@
     "venueAddress": "123 Đường Hoa Hồng, Quận 2, TP. Hồ Chí Minh",
     "mapUrl": "https://maps.google.com/?q=10.787,106.749",
     "contactEmail": "lananh.minhduc@example.com",
-    "contactPhone": "0900 000 000"
+    "contactPhone": "0900 000 000",
+    "dateLabel": "Date",
+    "venueLabel": "Venue"
   },
   "images": {
     "hero": "/img/ph-hero.svg",
     "interlude1": "/img/ph-book.svg",
     "story": "/img/ph-lake.svg",
     "interlude2": "/img/ph-wall.svg",
-    "venue": "/img/ph-venue.svg",
+    "venue": "/img/plaque.svg",
     "rsvp": "/img/ph-field.svg",
     "footer": "/img/ph-meadow.svg",
     "qrBride": "/img/ph-qr.svg",

@@ -6,7 +6,7 @@
 <title>Thiệp cưới</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Great+Vibes&family=Montserrat:wght@300;400;500&display=swap&subset=vietnamese" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Great+Vibes&family=Montserrat:wght@300;400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -73,15 +73,27 @@
   </div>
 </section>
 
-<div class="interlude" data-section="interlude"><div class="bg parallax" data-img="interlude1"></div></div>
+
 
 <!-- STORY -->
-<section class="story center" data-section="story">
+<section class="story" data-section="story">
   <div class="bg" data-img="story"></div>
-  <div class="story-inner">
-    <p class="eyebrow light reveal" data-text="story.label"></p>
-    <h2 class="serif-title light reveal" data-text="story.title"></h2>
-    <div class="prose light reveal" data-text="story.text"></div>
+  <div class="story-wrap">
+    <!-- sổ còng: bìa da, gáy kim loại, trang giấy có chữ lồng + ảnh -->
+    <div class="binder reveal" aria-hidden="true"><div class="binder-img"></div>
+      <div class="binder-stack"></div>
+      <div class="binder-page">
+        <p class="binder-mono script"><span data-text="couple.brideInitial"></span><span data-text="couple.groomInitial"></span></p>
+        <div class="binder-photo" data-img="storyPhoto"></div>
+      </div>
+      <div class="binder-spine"></div>
+      <i class="ring r1"></i><i class="ring r2"></i><i class="ring r3"></i><i class="ring r4"></i>
+    </div>
+    <div class="story-inner">
+      <p class="eyebrow light reveal" data-text="story.label"></p>
+      <h2 class="serif-title light reveal" data-text="story.title"></h2>
+      <div class="prose light reveal" data-text="story.text"></div>
+    </div>
   </div>
 </section>
 
@@ -107,13 +119,18 @@
 
 <!-- DATE & VENUE -->
 <section class="venue" data-section="venue">
-  <div class="venue-img"><div class="bg" data-img="venue"></div></div>
-  <div class="venue-card cream center">
-    <h2 class="serif-title reveal" data-text="details.title"></h2>
-    <div class="dv reveal">
-      <div><p class="eyebrow small">Ngày</p><p class="big" data-text="event.dateText"></p><p class="muted" data-text="event.lunarText"></p></div>
-      <div><p class="eyebrow small">Địa điểm</p><p class="big" data-text="event.venueName"></p><p class="muted" data-text="event.venueAddress"></p>
-        <a class="link" data-href="event.mapUrl" target="_blank" rel="noopener">Xem bản đồ ↗</a></div>
+  <div class="bg" data-img="venueBg"></div>
+  <div class="plaque reveal">
+    <img class="plaque-img" id="plaqueImg" alt="" draggable="false">
+    <div class="plaque-text">
+      <p class="pl-title" data-text="event.dateLabel"></p>
+      <p class="pl-amp">&amp;</p>
+      <p class="pl-title" data-text="event.venueLabel"></p>
+      <p class="pl-date" data-text="event.dateText"></p>
+      <p class="pl-small" data-text="event.lunarText"></p>
+      <h3 class="pl-venue" data-text="event.venueName"></h3>
+      <p class="pl-addr" data-text="event.venueAddress"></p>
+      <a class="pl-link" data-href="event.mapUrl" target="_blank" rel="noopener">Xem bản đồ ↗</a>
     </div>
   </div>
 </section>
@@ -162,6 +179,14 @@
         <select name="side"><option value="">Khách của…</option><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option></select>
         <select name="guests"><option value="1">1 người</option><option value="2">2 người</option><option value="3">3 người</option><option value="4">4 người</option><option value="5">5+ người</option></select>
       </div>
+      <div class="diet" id="rsvpDiet">
+        <div class="radio-row">
+          <span class="diet-label">Thực đơn:</span>
+          <label><input type="radio" name="diet" value="normal" checked> Ăn mặn</label>
+          <label><input type="radio" name="diet" value="veg"> Ăn chay</label>
+        </div>
+        <select name="vegCount" id="rsvpVegCount" hidden aria-label="Số suất chay"></select>
+      </div>
       <textarea name="message" rows="3" placeholder="Lời chúc gửi đến cô dâu chú rể" maxlength="1000"></textarea>
       <button class="btn-solid" type="submit">Gửi xác nhận</button>
       <p class="form-msg" id="rsvpMsg"></p>
@@ -182,7 +207,7 @@
   <h2 class="serif-title reveal" data-text="notes.giftTitle"></h2>
   <p class="prose narrow reveal" data-text="notes.gift"></p>
   <div class="gift reveal">
-    <figure><img data-src="qrBride" alt="QR nhà gái" loading="lazy"><figcaption><b>Nhà gái</b><span data-text="notes.brideBank"></span></figcaption></figure>
+    <!-- <figure><img data-src="qrBride" alt="QR nhà gái" loading="lazy"><figcaption><b>Nhà gái</b><span data-text="notes.brideBank"></span></figcaption></figure> -->
     <figure><img data-src="qrGroom" alt="QR nhà trai" loading="lazy"><figcaption><b>Nhà trai</b><span data-text="notes.groomBank"></span></figcaption></figure>
   </div>
 </section>
@@ -197,10 +222,10 @@
 <footer class="footer center">
   <div class="bg" data-img="footer"></div>
   <div class="footer-inner">
-    <p class="prose light" data-text="footer.text"></p>
+    <!-- <p class="prose light" data-text="footer.text"></p>
     <p class="prose light small">Liên hệ: <a data-href-mail="event.contactEmail"><span data-text="event.contactEmail"></span></a> · <span data-text="event.contactPhone"></span></p>
     <p class="meta"><span data-text="event.dateText"></span> <i>|</i> <span data-text="event.venueName"></span></p>
-    <p class="script names sm"><span data-text="couple.bride"></span> &amp; <span data-text="couple.groom"></span></p>
+    <p class="script names sm"><span data-text="couple.bride"></span> &amp; <span data-text="couple.groom"></span></p> -->
     <a href="#top" class="btn-oval">Về đầu trang</a>
   </div>
 </footer>
@@ -209,6 +234,7 @@
 
 <script src="/icons.js"></script>
 <script src="/meadow.js"></script>
+<script src="/frame-detect.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

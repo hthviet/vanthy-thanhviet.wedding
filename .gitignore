@@ -1,10 +1,7 @@
 node_modules/
-data/content.json
+# dữ liệu riêng tư: danh sách khách và mật khẩu quản trị — không đưa lên GitHub
 data/rsvp.json
 data/config.json
-uploads/*
-!uploads/hero-*.mp4
-!uploads/1796138412520-4e478b20.mp3
 dist/
 build/
 .wrangler/

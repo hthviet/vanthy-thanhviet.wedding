@@ -154,6 +154,7 @@ async function handle(req, res) {
       attending: b.attending === 'no' ? 'no' : 'yes',
       guests: Math.max(0, Math.min(20, parseInt(b.guests, 10) || 0)),
       side: ['bride', 'groom'].includes(b.side) ? b.side : '',
+      veg: Math.max(0, Math.min(20, parseInt(b.veg, 10) || 0)), // số suất ăn chay
       message: String(b.message || '').trim().slice(0, 1000),
       createdAt: new Date().toISOString(),
     };
@@ -187,8 +188,11 @@ async function handle(req, res) {
     if (sub === 'content' && m === 'PUT') {
       const b = await readBody(req);
       if (!b || typeof b !== 'object' || Array.isArray(b)) return send(res, 400, { error: 'Dữ liệu không hợp lệ' });
+      const cur = readJSON(CONTENT_FILE, {});
+      if (cur._rev && b._rev !== cur._rev) return send(res, 409, { error: 'Nội dung đã được lưu từ một tab hoặc máy khác. Hãy tải lại trang quản trị (F5) rồi sửa lại — để không ghi đè mất thay đổi mới hơn.' });
+      b._rev = (cur._rev || 0) + 1;
       writeJSON(CONTENT_FILE, b);
-      return send(res, 200, { ok: true });
+      return send(res, 200, { ok: true, rev: b._rev });
     }
     if (sub === 'content/reset' && m === 'POST') {
       fs.copyFileSync(DEFAULT_CONTENT_FILE, CONTENT_FILE);

@@ -17,9 +17,18 @@ async function init() {
   $$('[data-section]').forEach(el => { el.hidden = !show(el.dataset.section); });
   if (show('theme')) for (const [k, v] of Object.entries(c.theme || {})) if (v) document.documentElement.style.setProperty(`--${k}`, v);
 
+  // khối Ngày & Địa điểm: nhãn mặc định, khung chữ (ảnh "venue" hoặc khung vẽ sẵn), nền ngang (mặc định ảnh bìa)
+  c.event ??= {}; c.event.dateLabel ||= 'Date'; c.event.venueLabel ||= 'Venue';
+  const pq = c.images?.venue; $('#plaqueImg').src = pq && !/ph-venue\.svg$/.test(pq) ? pq : '/img/plaque.svg';
+  if (c.images && !c.images.venueBg) c.images.venueBg = c.images.hero;
   $$('[data-text]').forEach(el => { el.textContent = get(c, el.dataset.text) ?? ''; });
+  // ảnh trong sổ: chưa chọn riêng thì dùng tạm ảnh dọc của phần ghép ảnh
+  // ảnh cuốn sổ (tuỳ chọn): có thì thay cho cuốn sổ vẽ bằng CSS
+  if (c.images?.binder) { $('.binder-img').style.backgroundImage = `url("${encodeURI(c.images.binder)}")`; $('.binder').classList.add('has-img'); }
+  if (c.images && !c.images.storyPhoto) c.images.storyPhoto = c.images.collagePortrait || c.images.hero;
   $$('[data-img]').forEach(el => { const u = c.images?.[el.dataset.img]; if (u) el.style.backgroundImage = `url("${encodeURI(u)}")`; });
   $$('[data-src]').forEach(el => { el.src = c.images?.[el.dataset.src] || ''; });
+  setupFrames(c.frames || {});
   // header: huy hiệu + video nền (nếu có)
   $('#heroBadge').src = c.images?.heroBadge || '/img/badge.svg';
   $('.hero').classList.toggle('vintage', !!c.hero?.vintage);
@@ -88,6 +97,23 @@ function setupLightbox(imgs) {
     if (e.key === 'Escape') lb.hidden = true;
     if (e.key === 'ArrowLeft') show(idx - 1);
     if (e.key === 'ArrowRight') show(idx + 1);
+  });
+}
+
+// khung tranh tải lên: khung theo đúng tỉ lệ ảnh, ảnh đặt vào "ô" đã dò trong trang quản trị
+function setupFrames(frames) {
+  $$('.cf-fr').forEach(fr => {
+    const saved = frames[fr.dataset.src];
+    const custom = fr.getAttribute('src') && !fr.getAttribute('src').startsWith('/img/frames/'); // khung mặc định đã khớp sẵn trong CSS
+    if (!saved && !custom) return;
+    const fig = fr.closest('.cf'), ph = fig.querySelector('.cf-ph');
+    const apply = b => b && Object.assign(ph.style, { left: b.l + '%', top: b.t + '%', width: b.w + '%', height: b.h + '%', borderRadius: b.round ? '50%' : '0', zIndex: b.top ? 1 : '' });
+    const ready = () => {
+      if (fr.naturalWidth) fig.style.aspectRatio = `${fr.naturalWidth}/${fr.naturalHeight}`;
+      if (!saved) detectWindow(fr.src).then(apply, () => {});
+    };
+    apply(saved);
+    fr.complete ? ready() : fr.addEventListener('load', ready, { once: true });
   });
 }
 
@@ -180,10 +206,22 @@ function setupOpener(o = {}, startMusic) {
 }
 
 function setupRsvp(c) {
-  const f = $('#rsvpForm'), msg = $('#rsvpMsg');
+  const f = $('#rsvpForm'), msg = $('#rsvpMsg'), diet = $('#rsvpDiet'), vc = $('#rsvpVegCount');
+  // ăn chay: 1 người → chỉ cần chọn "Ăn chay"; nhiều người → hỏi thêm mấy suất chay
+  const syncDiet = () => {
+    const going = f.attending.value !== 'no', n = parseInt(f.guests.value, 10) || 1, veg = f.diet.value === 'veg';
+    diet.hidden = !going;
+    const keep = vc.value;
+    vc.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${i + 1 === n && n > 1 ? `Cả ${n} người ăn chay` : `${i + 1} suất chay`}</option>`).join('');
+    vc.value = keep && +keep <= n ? keep : String(n);
+    vc.hidden = !(going && veg && n > 1);
+  };
+  f.addEventListener('change', syncDiet); f.addEventListener('reset', () => setTimeout(syncDiet)); syncDiet();
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(f));
+    data.veg = data.attending !== 'no' && data.diet === 'veg' ? (parseInt(f.guests.value, 10) > 1 ? +data.vegCount : 1) : 0;
+    delete data.diet; delete data.vegCount;
     if (data.attending === 'no') data.guests = 0;
     const btn = $('button', f); btn.disabled = true; msg.textContent = 'Đang gửi…';
     try {

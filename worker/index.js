@@ -54,10 +54,10 @@ async function api(req, env, url) {
     const b = await readJson(req);
     const name = String(b.name || '').trim().slice(0, 120);
     if (!name) return json({ error: 'Vui lòng nhập họ tên' }, 400);
-    await env.DB.prepare('INSERT INTO rsvp (id, name, phone, attending, guests, side, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(
+    await env.DB.prepare('INSERT INTO rsvp (id, name, phone, attending, guests, side, veg, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(
       randHex(6), name, String(b.phone || '').trim().slice(0, 40), b.attending === 'no' ? 'no' : 'yes',
       Math.max(0, Math.min(20, parseInt(b.guests, 10) || 0)), ['bride', 'groom'].includes(b.side) ? b.side : '',
-      String(b.message || '').trim().slice(0, 1000), new Date().toISOString()).run();
+      Math.max(0, Math.min(20, parseInt(b.veg, 10) || 0)), String(b.message || '').trim().slice(0, 1000), new Date().toISOString()).run();
     return json({ ok: true });
   }
 
@@ -101,8 +101,11 @@ async function api(req, env, url) {
     if (sub === 'content' && m === 'PUT') {
       const b = await readJson(req);
       if (!b || typeof b !== 'object' || Array.isArray(b)) return json({ error: 'Dữ liệu không hợp lệ' }, 400);
+      const cur = (await kvGet(env, 'content')) || {};
+      if (cur._rev && b._rev !== cur._rev) return json({ error: 'Nội dung đã được lưu từ một tab hoặc máy khác. Hãy tải lại trang quản trị (F5) rồi sửa lại — để không ghi đè mất thay đổi mới hơn.' }, 409);
+      b._rev = (cur._rev || 0) + 1;
       await kvSet(env, 'content', b);
-      return json({ ok: true });
+      return json({ ok: true, rev: b._rev });
     }
     if (sub === 'content/reset' && m === 'POST') { await kvSet(env, 'content', DEFAULT_CONTENT); return json({ ok: true }); }
 
@@ -133,7 +136,7 @@ async function api(req, env, url) {
       return json({ ok: true });
     }
     if (sub === 'rsvp' && m === 'GET') {
-      const r = await env.DB.prepare('SELECT id, name, phone, attending, guests, side, message, created_at AS createdAt FROM rsvp ORDER BY created_at').all();
+      const r = await env.DB.prepare('SELECT id, name, phone, attending, guests, side, veg, message, created_at AS createdAt FROM rsvp ORDER BY created_at').all();
       return json(r.results);
     }
     if (sub.startsWith('rsvp/') && m === 'DELETE') {
