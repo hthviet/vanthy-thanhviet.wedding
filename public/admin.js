@@ -442,7 +442,7 @@ const SECTIONS = {
   gallery: [['gallery', 'Album ảnh']],
   couple: [['parents', 'Gia đình hai bên (Nhà gái & Nhà trai)']],
   event: [['countdown', 'Đồng hồ đếm ngược'], ['venue', 'Ngày & địa điểm (kèm bản đồ)']],
-  texts: [['welcome', 'Lời chào'], ['story', 'Chuyện tình yêu']],
+  texts: [['welcome', 'Lời chào'], ['story', 'Chuyện tình yêu'], ['footerInfo', 'Chân trang (lời cảm ơn, liên hệ, tên cô dâu chú rể)']],
   details: [['ceremony', 'Lễ & Tiệc'], ['travel', 'Đường đi & nơi lưu trú']],
   schedule: [['schedule', 'Lịch trình trong ngày']],
   rsvpcfg: [['rsvp', 'Phần xác nhận tham dự (form và mọi nút RSVP)'], ['rsvpHeroBtn', 'Nút “Xác nhận tham dự” ở đầu trang'], ['rsvpWishBtn', 'Nút “Gửi lời chúc của bạn” ở cuối thiệp'], ['notes', 'Ghi chú (trẻ em, trang phục)'], ['gift', 'Mừng cưới (tài khoản, mã QR)']],

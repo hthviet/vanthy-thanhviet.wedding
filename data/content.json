@@ -24,7 +24,7 @@
     "interlude2": "/uploads/1796437639932-52d16dcb.webp",
     "venue": "/uploads/1796441751305-dd355506.png",
     "rsvp": "/img/ph-field.svg",
-    "footer": "/img/ph-meadow.svg",
+    "footer": "/uploads/1796468438417-e914a947.jpg",
     "qrBride": "/img/ph-qr.svg",
     "qrGroom": "/img/ph-qr.svg",
     "heroBadge": "/img/badge.svg",
@@ -40,7 +40,7 @@
     "envFront": "/uploads/1796465222318-01d09476.png"
   },
   "opener": {
-    "enabled": true,
+    "enabled": false,
     "eyebrow": "Save The Date",
     "button": "Mở thiệp"
   },
@@ -140,8 +140,8 @@
     ]
   },
   "rsvp": {
-    "title": "Xác nhận tham dự",
-    "label": "Kindly respond",
+    "title": "Xác Nhận Tham Dự",
+    "label": "",
     "text": "Vui lòng phản hồi trước ngày 01 . 01 . 2027 để chúng mình chuẩn bị chu đáo nhất.",
     "thanks": "Cảm ơn bạn! Chúng mình đã nhận được phản hồi."
   },
@@ -156,13 +156,13 @@
       "#7a6f35",
       "#464f25"
     ],
-    "giftTitle": "Mừng cưới",
-    "gift": "Sự hiện diện của bạn là món quà quý giá nhất. Nếu muốn gửi thêm lời chúc, chúng mình xin trân trọng cảm ơn.",
-    "brideBank": "Vietcombank · 0123456789 · NGUYEN LAN ANH",
-    "groomBank": "Techcombank · 9876543210 · LE MINH DUC"
+    "giftTitle": "",
+    "gift": "Có bạn bên cạnh là món quà lớn nhất.\nCảm ơn bạn vì mọi yêu thương!",
+    "brideBank": "",
+    "groomBank": ""
   },
   "gallery": {
-    "title": "Album ảnh",
+    "title": "",
     "images": [
       "/uploads/1796436748924-6fc53b71.jpg",
       "/uploads/1796436754186-d68b1f2d.jpg",
@@ -197,6 +197,7 @@
     "venue": true,
     "welcome": true,
     "story": true,
+    "footerInfo": true,
     "ceremony": false,
     "travel": false,
     "schedule": false,
@@ -209,5 +210,8 @@
     "theme": true,
     "wishes": true
   },
-  "_rev": 12
+  "_rev": 22,
+  "wishes": {
+    "label": ""
+  }
 }

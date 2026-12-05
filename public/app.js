@@ -94,11 +94,11 @@ async function init() {
   setupRsvp(c);
   // bao lì xì tiền mừng: bấm để mở/đóng
   $$('.lixi').forEach(w => {
-    const btn = $('.lx', w), hint = $('.lx-hint', w);
+    const btn = $('.lx', w), hint = $('.lx-hint', w), useHint = !!hint.textContent.trim();
     btn.addEventListener('click', () => {
       const open = w.classList.toggle('open');
       btn.setAttribute('aria-expanded', open);
-      hint.textContent = open ? 'Chạm lần nữa để đóng' : 'Chạm để mở lì xì';
+      if (useHint) hint.textContent = open ? 'Chạm lần nữa để đóng' : 'Chạm để mở lì xì';
     });
   });
   if (show('wishes')) setupWishes(c);
@@ -154,7 +154,7 @@ function setupFrames(frames) {
 
 // tên cô dâu & chú rể luôn nằm trên 1 dòng: thu nhỏ chữ khi màn hình hẹp (không phóng to quá cỡ gốc trong CSS)
 function setupFitNames() {
-  const els = $$('.hero-names, .hero-meta, .signature, .names, .opener-names, .parents p[data-text]');
+  const els = $$('.hero-names, .hero-meta, .signature, .names, .opener-names, .parents p[data-text], .wishes [data-text^="wishes."], .footer-info .meta, .footer-info [data-text="footer.text"]');
   const fit = () => { els.forEach(fitOne); sameSize($$('.parents p[data-text]')); };
   // 2 bên Nhà gái / Nhà trai dùng chung cỡ chữ (lấy cỡ nhỏ hơn) để trông cân đối
   const sameSize = group => {
@@ -179,6 +179,7 @@ function setupFitNames() {
     if (room > 0 && need > room) el.style.fontSize = Math.floor(base * room / need * 0.97) + 'px';
   };
   fit();
+  window.refitText = fit; // gọi lại khi chữ được điền sau (vd. lời chúc ở cuối thiệp)
   document.fonts?.ready.then(fit);
   let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fit, 100); });
 }
@@ -277,6 +278,7 @@ function setupWishes(c) {
   c.wishes = { label: 'Lời chúc', title: 'Gửi đến cô dâu & chú rể', ...c.wishes };
   $$('[data-text^="wishes."]', box).forEach(el => { el.textContent = c.wishes[el.dataset.text.split('.')[1]] || ''; });
   box.hidden = false;
+  window.refitText?.();
   let list = [], page = 0, timer;
   const per = () => (innerWidth < 600 ? 4 : innerWidth < 1000 ? 6 : 8);
   const bubble = (text, name, i) => {
@@ -313,7 +315,9 @@ function setupJustified(box) {
   const imgs = $$('img', box);
   if (!imgs.length) return;
   const ratio = im => (im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 1.5); // chưa tải xong: tạm 3:2
+  const small = matchMedia('(max-width:900px)'); // chỉ áp dụng cho màn hình nhỏ; màn hình lớn giữ dạng cột như cũ
   const layout = () => {
+    if (!small.matches) { imgs.forEach(im => { im.style.width = im.style.height = ''; }); return; }
     const W = box.clientWidth; if (!W) return;
     const g = W < 600 ? 8 : 12, H = W < 600 ? 170 : W < 900 ? 230 : 300; // chiều cao hàng mong muốn
     box.style.setProperty('--g', g + 'px');
