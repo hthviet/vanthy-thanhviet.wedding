@@ -85,6 +85,7 @@ async function init() {
   const imgs = c.gallery?.images || [];
   $('#gallery').innerHTML = imgs.map((u, i) => `<img src="${esc(u)}" data-i="${i}" alt="Ảnh ${i + 1}" loading="lazy" class="reveal">`).join('');
   setupLightbox(imgs);
+  setupJustified($('#gallery'));
 
   setupCountdown(c.event?.datetime);
   const startMusic = show('music') ? setupMusic(c.music) : null;
@@ -304,6 +305,44 @@ function setupWishes(c) {
   };
   loadWishes();
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 300); });
+}
+
+// album dạng hàng tràn đều: mỗi hàng cao bằng nhau và vừa khít bề ngang, ảnh giữ nguyên tỉ lệ (không cắt, không chừa trống)
+function setupJustified(box) {
+  const imgs = $$('img', box);
+  if (!imgs.length) return;
+  const ratio = im => (im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 1.5); // chưa tải xong: tạm 3:2
+  const layout = () => {
+    const W = box.clientWidth; if (!W) return;
+    const g = W < 600 ? 8 : 12, H = W < 600 ? 170 : W < 900 ? 230 : 300; // chiều cao hàng mong muốn
+    box.style.setProperty('--g', g + 'px');
+    // chia hàng tối ưu: thử mọi cách ngắt, chọn cách mà mọi hàng (cả hàng cuối) đều cao gần mức mong muốn nhất
+    const rs = imgs.map(ratio), n = rs.length, best = [0], cut = [0];
+    for (let j = 1; j <= n; j++) {
+      best[j] = Infinity;
+      for (let i = j - 1, sum = 0; i >= 0; i--) {
+        sum += rs[i];
+        const h = (W - g * (j - i - 1)) / sum, c = best[i] + Math.log(h / H) ** 2;
+        if (c < best[j]) { best[j] = c; cut[j] = i; }
+        if (h < H / 3) break; // hàng đã quá thấp, thêm ảnh nữa chỉ tệ hơn
+      }
+    }
+    const rows = [];
+    for (let j = n; j > 0; j = cut[j]) rows.unshift(imgs.slice(cut[j], j).map((im, k) => [im, rs[cut[j] + k]]));
+    rows.forEach(row => {
+      const s = row.reduce((a, [, r]) => a + r, 0), free = W - g * (row.length - 1);
+      const h = Math.min(free / s, H * 2.2); // chỉ có 1–2 ảnh dọc: không cho cao quá
+      let used = 0;
+      row.forEach(([im, r], i) => {
+        const w = i === row.length - 1 && h === free / s ? free - used : Math.floor(r * h);
+        used += w; im.style.width = w + 'px'; im.style.height = Math.round(h) + 'px';
+      });
+    });
+  };
+  let raf = 0; const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(layout); };
+  imgs.forEach(im => { if (!im.complete) im.addEventListener('load', again, { once: true }); });
+  new ResizeObserver(again).observe(box);
+  layout();
 }
 
 function setupReveal() {
