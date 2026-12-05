@@ -142,6 +142,15 @@ async function handle(req, res) {
   // --- API công khai ---
   if (p === '/api/content' && m === 'GET') return send(res, 200, readJSON(CONTENT_FILE, {}));
 
+  // lời chúc công khai: chỉ tên + lời chúc của khách đồng ý hiện (không lộ SĐT, số người…)
+  if (p === '/api/wishes' && m === 'GET') {
+    if (readJSON(CONTENT_FILE, {}).sections?.wishes === false) return send(res, 200, []);
+    const list = readJSON(RSVP_FILE, []).filter(r => r.pub && r.message)
+      .sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1)).slice(0, 80)
+      .map(r => ({ name: r.name, message: r.message }));
+    return send(res, 200, list);
+  }
+
   if (p === '/api/rsvp' && m === 'POST') {
     if (readJSON(CONTENT_FILE, {}).sections?.rsvp === false) return send(res, 403, { error: 'Thiệp hiện không nhận xác nhận tham dự' });
     const b = await readBody(req);
@@ -155,6 +164,7 @@ async function handle(req, res) {
       guests: Math.max(0, Math.min(20, parseInt(b.guests, 10) || 0)),
       side: ['bride', 'groom'].includes(b.side) ? b.side : '',
       veg: Math.max(0, Math.min(20, parseInt(b.veg, 10) || 0)), // số suất ăn chay
+      pub: b.pub ? 1 : 0, // đồng ý hiện lời chúc ở cuối thiệp
       message: String(b.message || '').trim().slice(0, 1000),
       createdAt: new Date().toISOString(),
     };
@@ -227,6 +237,11 @@ async function handle(req, res) {
       return send(res, 200, { ok: true });
     }
     if (sub === 'rsvp' && m === 'GET') return send(res, 200, readJSON(RSVP_FILE, []));
+    if (sub.startsWith('rsvp/') && m === 'PUT') { // ẩn / hiện lời chúc
+      const id = sub.slice(5), b = await readBody(req);
+      writeJSON(RSVP_FILE, readJSON(RSVP_FILE, []).map(r => (r.id === id ? { ...r, pub: b.pub ? 1 : 0 } : r)));
+      return send(res, 200, { ok: true });
+    }
     if (sub.startsWith('rsvp/') && m === 'DELETE') {
       const id = sub.slice(5);
       writeJSON(RSVP_FILE, readJSON(RSVP_FILE, []).filter(r => r.id !== id));

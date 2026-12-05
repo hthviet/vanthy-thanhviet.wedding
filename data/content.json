@@ -19,7 +19,7 @@
   },
   "images": {
     "hero": "/img/ph-hero.svg",
-    "interlude1": "/uploads/1796437500243-ae0ec6ca.webp",
+    "interlude1": "/uploads/1796460013125-26d3f98a.jpg",
     "story": "/uploads/1796437725767-30f8eda1.jpg",
     "interlude2": "/uploads/1796437639932-52d16dcb.webp",
     "venue": "/uploads/1796441751305-dd355506.png",
@@ -34,7 +34,7 @@
     "frameMain": "/img/frames/frame-main.webp",
     "frameOval": "/uploads/1796437622528-8c167b8a.png",
     "framePortrait": "/uploads/1796437877130-c0147da5.png",
-    "storyPhoto": "/uploads/1796437747622-1313b978.jpg",
+    "storyPhoto": "/uploads/1796460522185-9df4297a.jpg",
     "binder": "/uploads/story-binder.png"
   },
   "opener": {
@@ -203,5 +203,5 @@
     "music": true,
     "theme": true
   },
-  "_rev": 5
+  "_rev": 7
 }

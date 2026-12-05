@@ -67,6 +67,7 @@ async function init() {
   setupOpener(c.opener, startMusic);
   setupFitNames();
   setupRsvp(c);
+  if (show('wishes')) setupWishes(c);
   setupReveal();
   setupParallax();
 
@@ -106,8 +107,8 @@ function setupFrames(frames) {
     const saved = frames[fr.dataset.src];
     const custom = fr.getAttribute('src') && !fr.getAttribute('src').startsWith('/img/frames/'); // khung mặc định đã khớp sẵn trong CSS
     if (!saved && !custom) return;
-    const fig = fr.closest('.cf'), ph = fig.querySelector('.cf-ph');
-    const apply = b => b && Object.assign(ph.style, { left: b.l + '%', top: b.t + '%', width: b.w + '%', height: b.h + '%', borderRadius: b.round ? '50%' : '0', zIndex: b.top ? 1 : '' });
+    const fig = fr.closest('.cf'), ph = fig.querySelector('.cf-ph'), tone = fig.querySelector('.cf-tone');
+    const apply = b => b && [ph, tone].forEach(el => el && Object.assign(el.style, { left: b.l + '%', top: b.t + '%', width: b.w + '%', height: b.h + '%', borderRadius: b.round ? '50%' : '0', zIndex: b.top ? 1 : '' }));
     const ready = () => {
       if (fr.naturalWidth) fig.style.aspectRatio = `${fr.naturalWidth}/${fr.naturalHeight}`;
       if (!saved) detectWindow(fr.src).then(apply, () => {});
@@ -119,7 +120,7 @@ function setupFrames(frames) {
 
 // tên cô dâu & chú rể luôn nằm trên 1 dòng: thu nhỏ chữ khi màn hình hẹp (không phóng to quá cỡ gốc trong CSS)
 function setupFitNames() {
-  const els = $$('.hero-names, .signature, .names, .opener-names, .parents p[data-text]');
+  const els = $$('.hero-names, .hero-meta, .signature, .names, .opener-names, .parents p[data-text]');
   const fit = () => { els.forEach(fitOne); sameSize($$('.parents p[data-text]')); };
   // 2 bên Nhà gái / Nhà trai dùng chung cỡ chữ (lấy cỡ nhỏ hơn) để trông cân đối
   const sameSize = group => {
@@ -221,7 +222,7 @@ function setupRsvp(c) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(f));
     data.veg = data.attending !== 'no' && data.diet === 'veg' ? (parseInt(f.guests.value, 10) > 1 ? +data.vegCount : 1) : 0;
-    delete data.diet; delete data.vegCount;
+    delete data.diet; delete data.vegCount; data.pub = f.pub.checked ? 1 : 0;
     if (data.attending === 'no') data.guests = 0;
     const btn = $('button', f); btn.disabled = true; msg.textContent = 'Đang gửi…';
     try {
@@ -229,9 +230,47 @@ function setupRsvp(c) {
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
       f.reset(); msg.textContent = c.rsvp?.thanks || 'Cảm ơn bạn!';
+      if (data.pub && String(data.message || '').trim()) window.loadWishes?.(); // lời chúc vừa gửi hiện ngay ở cuối thiệp
     } catch (err) { msg.textContent = err.message || 'Có lỗi, vui lòng thử lại.'; }
     btn.disabled = false;
   });
+}
+
+// lời chúc của khách: hiện tối đa vài bong bóng mỗi lượt, lần lượt đổi sang nhóm khác
+function setupWishes(c) {
+  const box = $('.wishes'), cloud = $('#wishCloud');
+  c.wishes = { label: 'Lời chúc', title: 'Gửi đến cô dâu & chú rể', ...c.wishes };
+  $$('[data-text^="wishes."]', box).forEach(el => { el.textContent = c.wishes[el.dataset.text.split('.')[1]] || ''; });
+  box.hidden = false;
+  let list = [], page = 0, timer;
+  const per = () => (innerWidth < 600 ? 4 : innerWidth < 1000 ? 6 : 8);
+  const bubble = (text, name, i) => {
+    const el = document.createElement('div'); el.className = 'wish';
+    const p = document.createElement('p'); p.textContent = text; el.append(p);
+    if (name) { const b = document.createElement('b'); b.textContent = '— ' + name; el.append(b); }
+    const rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+    el.style.cssText = `--d:${(i * 0.12).toFixed(2)}s;--t:${rnd(5, 9)}s;--x:${rnd(-8, 8)}px;--r0:${rnd(-2, 0)}deg;--r1:${rnd(0, 2)}deg`;
+    return el;
+  };
+  const render = () => {
+    const n = per(), pages = Math.max(1, Math.ceil(list.length / n));
+    page %= pages;
+    const items = list.slice(page * n, page * n + n);
+    cloud.replaceChildren(...(items.length ? items.map((w, i) => bubble(w.message, w.name, i))
+      : [Object.assign(bubble('Hãy là người đầu tiên gửi lời chúc đến hai bạn nhé!', '', 0), { className: 'wish empty' })]));
+    requestAnimationFrame(() => requestAnimationFrame(() => $$('.wish', cloud).forEach(w => w.classList.add('on'))));
+    clearInterval(timer);
+    if (pages > 1) timer = setInterval(() => { // 9 giây đổi sang nhóm lời chúc kế tiếp
+      cloud.classList.add('fade');
+      setTimeout(() => { cloud.classList.remove('fade'); page++; render(); }, 700);
+    }, 9000);
+  };
+  window.loadWishes = async () => {
+    try { list = await (await fetch('/api/wishes')).json(); } catch { list = []; }
+    page = 0; render();
+  };
+  loadWishes();
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 300); });
 }
 
 function setupReveal() {

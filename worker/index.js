@@ -49,15 +49,22 @@ async function api(req, env, url) {
 
   if (p === '/api/content' && m === 'GET') return json((await kvGet(env, 'content')) || DEFAULT_CONTENT);
 
+  // lời chúc công khai: chỉ tên + lời chúc của khách đồng ý hiện
+  if (p === '/api/wishes' && m === 'GET') {
+    if ((await kvGet(env, 'content'))?.sections?.wishes === false) return json([]);
+    const r = await env.DB.prepare("SELECT name, message FROM rsvp WHERE pub = 1 AND message <> '' ORDER BY created_at DESC LIMIT 80").all();
+    return json(r.results);
+  }
+
   if (p === '/api/rsvp' && m === 'POST') {
     if ((await kvGet(env, 'content'))?.sections?.rsvp === false) return json({ error: 'Thiệp hiện không nhận xác nhận tham dự' }, 403);
     const b = await readJson(req);
     const name = String(b.name || '').trim().slice(0, 120);
     if (!name) return json({ error: 'Vui lòng nhập họ tên' }, 400);
-    await env.DB.prepare('INSERT INTO rsvp (id, name, phone, attending, guests, side, veg, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(
+    await env.DB.prepare('INSERT INTO rsvp (id, name, phone, attending, guests, side, veg, pub, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(
       randHex(6), name, String(b.phone || '').trim().slice(0, 40), b.attending === 'no' ? 'no' : 'yes',
       Math.max(0, Math.min(20, parseInt(b.guests, 10) || 0)), ['bride', 'groom'].includes(b.side) ? b.side : '',
-      Math.max(0, Math.min(20, parseInt(b.veg, 10) || 0)), String(b.message || '').trim().slice(0, 1000), new Date().toISOString()).run();
+      Math.max(0, Math.min(20, parseInt(b.veg, 10) || 0)), b.pub ? 1 : 0, String(b.message || '').trim().slice(0, 1000), new Date().toISOString()).run();
     return json({ ok: true });
   }
 
@@ -136,8 +143,13 @@ async function api(req, env, url) {
       return json({ ok: true });
     }
     if (sub === 'rsvp' && m === 'GET') {
-      const r = await env.DB.prepare('SELECT id, name, phone, attending, guests, side, veg, message, created_at AS createdAt FROM rsvp ORDER BY created_at').all();
+      const r = await env.DB.prepare('SELECT id, name, phone, attending, guests, side, veg, pub, message, created_at AS createdAt FROM rsvp ORDER BY created_at').all();
       return json(r.results);
+    }
+    if (sub.startsWith('rsvp/') && m === 'PUT') { // ẩn / hiện lời chúc
+      const b = await readJson(req);
+      await env.DB.prepare('UPDATE rsvp SET pub = ? WHERE id = ?').bind(b.pub ? 1 : 0, sub.slice(5)).run();
+      return json({ ok: true });
     }
     if (sub.startsWith('rsvp/') && m === 'DELETE') {
       await env.DB.prepare('DELETE FROM rsvp WHERE id = ?').bind(sub.slice(5)).run();

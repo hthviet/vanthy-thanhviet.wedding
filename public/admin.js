@@ -124,6 +124,7 @@ const PAGES = [
         item: [['_icon'], ['time', 'Giờ'], ['label', 'Hoạt động'], ['icon', 'Biểu tượng', 'icon']] } },
   ] },
   { id: 'rsvpcfg', title: 'Xác nhận & Ghi chú', groups: [
+    { title: 'Lời chúc ở cuối thiệp', fields: [['wishes.label', 'Nhãn nhỏ'], ['wishes.title', 'Tiêu đề']] },
     { title: 'Phần xác nhận tham dự', fields: [['rsvp.label', 'Nhãn nhỏ'], ['rsvp.title', 'Tiêu đề'], ['rsvp.text', 'Mô tả', 'textarea'], ['rsvp.thanks', 'Lời cảm ơn sau khi gửi']] },
     { title: 'Ghi chú', fields: [['notes.childrenTitle', 'Tiêu đề trẻ em'], ['notes.children', 'Trẻ em', 'textarea'], ['notes.attireTitle', 'Tiêu đề trang phục'], ['notes.attire', 'Trang phục', 'textarea']],
       list: { path: 'notes.colors', label: 'màu', scalar: true, blank: '#888888', cols: '1fr auto', item: [['', 'Màu gợi ý', 'color']] } },
@@ -386,13 +387,18 @@ async function renderGuests() {
     <div style="overflow:auto"><table><thead><tr><th>Thời gian</th><th>Họ tên</th><th>SĐT</th><th>Tham dự</th><th>Số người</th><th>Ăn chay</th><th>Khách của</th><th>Lời chúc</th><th></th></tr></thead><tbody>
     ${list.slice().reverse().map(r => `<tr><td>${new Date(r.createdAt).toLocaleString('vi-VN')}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.phone)}</td>
       <td><span class="tag ${r.attending}">${r.attending === 'yes' ? 'Có' : 'Không'}</span></td><td>${r.guests}</td><td>${vegText(r)}</td><td>${side[r.side || '']}</td>
-      <td style="max-width:320px;white-space:pre-line">${esc(r.message)}</td><td><button class="btn sm danger" data-id="${r.id}">Xoá</button></td></tr>`).join('') || '<tr><td colspan="9" style="text-align:center;color:#999;padding:30px">Chưa có phản hồi nào</td></tr>'}
+      <td style="max-width:320px;white-space:pre-line">${esc(r.message)}${r.message ? `<br><button class="btn sm wish-tg ${r.pub ? 'on' : ''}" data-pub="${r.id}" data-v="${r.pub ? 0 : 1}" title="Bấm để ${r.pub ? 'ẩn' : 'hiện'}">${r.pub ? '👁 Đang hiện trên thiệp' : '🚫 Đang ẩn'}</button>` : ''}</td><td><button class="btn sm danger" data-id="${r.id}">Xoá</button></td></tr>`).join('') || '<tr><td colspan="9" style="text-align:center;color:#999;padding:30px">Chưa có phản hồi nào</td></tr>'}
     </tbody></table></div>`;
   $('#reload').onclick = renderGuests;
+  $$('[data-pub]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api('/api/admin/rsvp/' + b.dataset.pub, { method: 'PUT', body: JSON.stringify({ pub: +b.dataset.v }) }); toast(+b.dataset.v ? 'Lời chúc đã hiện trên thiệp' : 'Đã ẩn lời chúc'); renderGuests(); }
+    catch (err) { toast(err.message, true); b.disabled = false; }
+  });
   $('#csv').onclick = () => {
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Thời gian', 'Họ tên', 'SĐT', 'Tham dự', 'Số người', 'Suất chay', 'Khách của', 'Lời chúc'],
-      ...list.map(r => [new Date(r.createdAt).toLocaleString('vi-VN'), r.name, r.phone, r.attending === 'yes' ? 'Có' : 'Không', r.guests, r.veg || 0, side[r.side || ''], r.message])];
+    const rows = [['Thời gian', 'Họ tên', 'SĐT', 'Tham dự', 'Số người', 'Suất chay', 'Khách của', 'Lời chúc', 'Hiện trên thiệp'],
+      ...list.map(r => [new Date(r.createdAt).toLocaleString('vi-VN'), r.name, r.phone, r.attending === 'yes' ? 'Có' : 'Không', r.guests, r.veg || 0, side[r.side || ''], r.message, r.pub ? 'Có' : 'Không'])];
     const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'danh-sach-khach.csv'; a.click();
   };
@@ -436,7 +442,7 @@ const SECTIONS = {
   rsvpcfg: [['rsvp', 'Phần xác nhận tham dự (form và nút RSVP ở đầu trang)'], ['notes', 'Ghi chú (trẻ em, trang phục)'], ['gift', 'Mừng cưới (tài khoản, mã QR)']],
   music: [['music', 'Nhạc nền (nút nhạc và tự phát)']],
   theme: [['theme', 'Dùng bảng màu tuỳ chỉnh (tắt = màu mặc định của thiệp)']],
-  guests: [['rsvp', 'Nhận xác nhận tham dự từ khách (tắt = ẩn form, khách không gửi được)']],
+  guests: [['rsvp', 'Nhận xác nhận tham dự từ khách (tắt = ẩn form, khách không gửi được)'], ['wishes', 'Lời chúc của khách ở cuối thiệp (bong bóng thoại)']],
 };
 const ALL_SECTIONS = [...new Set(Object.values(SECTIONS).flat().map(([k]) => k))];
 

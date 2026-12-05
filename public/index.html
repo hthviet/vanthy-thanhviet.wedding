@@ -56,11 +56,11 @@
   <div class="prose reveal" data-text="welcome.text"></div>
   <div class="monogram reveal">
     <span data-text="couple.brideInitial"></span>
-    <svg viewBox="0 0 120 60" class="butterfly"><path d="M60 30c-8-18-30-26-40-16-8 8 2 20 18 18-14 4-18 16-8 20 10 4 22-8 30-22zm0 0c8-18 30-26 40-16 8 8-2 20-18 18 14 4 18 16 8 20-10 4-22-8-30-22z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M60 22v20" stroke="currentColor" stroke-width="1.4"/></svg>
+    <img src="/img/butterflies.png" class="butterfly" alt="" draggable="false">
     <span data-text="couple.groomInitial"></span>
   </div>
-  <p class="eyebrow small reveal" data-text="welcome.signoff"></p>
-  <p class="script signature reveal"><span data-text="couple.bride"></span> &amp; <span data-text="couple.groom"></span></p>
+  <!-- <p class="eyebrow small reveal" data-text="welcome.signoff"></p>
+  <p class="script signature reveal"><span data-text="couple.bride"></span> &amp; <span data-text="couple.groom"></span></p> -->
 </section>
 
 <!-- COUNTDOWN -->
@@ -110,9 +110,9 @@
 <section class="collage" id="collage" data-section="collage" aria-label="Ảnh cưới">
   <div class="collage-stage">
     <div class="bg" data-img="interlude2"></div>
-    <figure class="cf cf-main"><img class="cf-ph" data-src="collageMain" alt="" loading="lazy"><img class="cf-fr" data-src="frameMain" alt="" draggable="false"></figure>
-    <figure class="cf cf-oval"><img class="cf-ph" data-src="collageOval" alt="" loading="lazy"><img class="cf-fr" data-src="frameOval" alt="" draggable="false"></figure>
-    <figure class="cf cf-port"><img class="cf-ph" data-src="collagePortrait" alt="" loading="lazy"><img class="cf-fr" data-src="framePortrait" alt="" draggable="false"></figure>
+    <figure class="cf cf-main"><img class="cf-ph" data-src="collageMain" alt="" loading="lazy"><span class="cf-tone" aria-hidden="true"></span><img class="cf-fr" data-src="frameMain" alt="" draggable="false"></figure>
+    <figure class="cf cf-oval"><img class="cf-ph" data-src="collageOval" alt="" loading="lazy"><span class="cf-tone" aria-hidden="true"></span><img class="cf-fr" data-src="frameOval" alt="" draggable="false"></figure>
+    <figure class="cf cf-port"><img class="cf-ph" data-src="collagePortrait" alt="" loading="lazy"><span class="cf-tone" aria-hidden="true"></span><img class="cf-fr" data-src="framePortrait" alt="" draggable="false"></figure>
     <p class="cf-text script" data-text="story.collageText"></p>
   </div>
 </section>
@@ -188,6 +188,7 @@
         <select name="vegCount" id="rsvpVegCount" hidden aria-label="Số suất chay"></select>
       </div>
       <textarea name="message" rows="3" placeholder="Lời chúc gửi đến cô dâu chú rể" maxlength="1000"></textarea>
+      <label class="pub-check"><input type="checkbox" name="pub" value="1" checked> Hiện lời chúc của tôi ở cuối thiệp</label>
       <button class="btn-solid" type="submit">Gửi xác nhận</button>
       <p class="form-msg" id="rsvpMsg"></p>
     </form>
@@ -222,6 +223,13 @@
 <footer class="footer center">
   <div class="bg" data-img="footer"></div>
   <div class="footer-inner">
+    <!-- lời chúc của khách: bong bóng thoại trôi lơ lửng -->
+    <div class="wishes" data-section="wishes" hidden>
+      <p class="eyebrow light reveal" data-text="wishes.label"></p>
+      <h2 class="serif-title light reveal" data-text="wishes.title"></h2>
+      <div class="wish-cloud" id="wishCloud" aria-live="polite"></div>
+      <a href="#rsvp" class="wish-cta" id="wishCta" data-section="rsvp">Gửi lời chúc của bạn ↗</a>
+    </div>
     <!-- <p class="prose light" data-text="footer.text"></p>
     <p class="prose light small">Liên hệ: <a data-href-mail="event.contactEmail"><span data-text="event.contactEmail"></span></a> · <span data-text="event.contactPhone"></span></p>
     <p class="meta"><span data-text="event.dateText"></span> <i>|</i> <span data-text="event.venueName"></span></p>

@@ -96,6 +96,7 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;ove
 th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
 th{background:#faf8f2;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.wish-tg{margin-top:6px}.wish-tg.on{border-color:var(--sage);color:var(--sage)}
 .tag.yes{background:#e7eedb;color:var(--sage)}.tag.no{background:#f4e1dc;color:var(--danger)}
 
 .toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,30px);background:var(--olive);color:#fff;padding:12px 20px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;z-index:50}
