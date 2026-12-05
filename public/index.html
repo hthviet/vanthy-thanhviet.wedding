@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<!-- nền chung cả trang: ảnh bìa đứng yên phía sau khi cuộn (bật/tắt trong quản trị) -->
+<div id="pageBg" class="page-bg" aria-hidden="true" hidden></div>
 <div id="loader"><span class="script">♡</span></div>
 
 <!-- Màn hình mở thiệp: cú bấm "Mở thiệp" là thao tác trình duyệt chấp nhận để phát nhạc -->
@@ -100,9 +102,9 @@
 <!-- PARENTS -->
 <section class="cream center pad" data-section="parents">
   <div class="parents reveal">
-    <div><p class="eyebrow small">Nhà gái</p><p data-text="couple.brideParents"></p></div>
+    <div class="pcard"><p class="eyebrow small">Nhà gái</p><p data-text="couple.brideParents"></p></div>
     <div class="amp script">&amp;</div>
-    <div><p class="eyebrow small">Nhà trai</p><p data-text="couple.groomParents"></p></div>
+    <div class="pcard"><p class="eyebrow small">Nhà trai</p><p data-text="couple.groomParents"></p></div>
   </div>
 </section>
 
@@ -169,25 +171,26 @@
     <h2 class="serif-title" data-text="rsvp.title"></h2>
     <p class="prose" data-text="rsvp.text"></p>
     <form id="rsvpForm" autocomplete="on">
-      <input name="name" placeholder="Họ và tên *" required maxlength="120">
-      <input name="phone" placeholder="Số điện thoại" maxlength="40" inputmode="tel">
-      <div class="radio-row">
-        <label><input type="radio" name="attending" value="yes" checked> Sẽ tham dự</label>
-        <label><input type="radio" name="attending" value="no"> Rất tiếc, không thể</label>
+      <div class="row2">
+        <input name="name" placeholder="Họ và tên *" required maxlength="120" autocomplete="name">
+        <input name="phone" placeholder="Số điện thoại" maxlength="40" inputmode="tel" autocomplete="tel">
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Tham dự">
+        <label><input type="radio" name="attending" value="yes" checked><span>Sẽ tham dự</span></label>
+        <label><input type="radio" name="attending" value="no"><span>Rất tiếc, không thể</span></label>
       </div>
       <div class="row2">
-        <select name="side"><option value="">Khách của…</option><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option></select>
-        <select name="guests"><option value="1">1 người</option><option value="2">2 người</option><option value="3">3 người</option><option value="4">4 người</option><option value="5">5+ người</option></select>
+        <select name="side" aria-label="Khách của"><option value="">Khách của…</option><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option></select>
+        <select name="guests" aria-label="Số người"><option value="1">1 người</option><option value="2">2 người</option><option value="3">3 người</option><option value="4">4 người</option><option value="5">5+ người</option></select>
       </div>
       <div class="diet" id="rsvpDiet">
-        <div class="radio-row">
-          <span class="diet-label">Thực đơn:</span>
-          <label><input type="radio" name="diet" value="normal" checked> Ăn mặn</label>
-          <label><input type="radio" name="diet" value="veg"> Ăn chay</label>
+        <div class="seg" role="radiogroup" aria-label="Thực đơn">
+          <label><input type="radio" name="diet" value="normal" checked><span>Ăn mặn</span></label>
+          <label><input type="radio" name="diet" value="veg"><span>Ăn chay</span></label>
         </div>
         <select name="vegCount" id="rsvpVegCount" hidden aria-label="Số suất chay"></select>
       </div>
-      <textarea name="message" rows="3" placeholder="Lời chúc gửi đến cô dâu chú rể" maxlength="1000"></textarea>
+      <textarea name="message" rows="2" placeholder="Lời chúc gửi đến cô dâu chú rể" maxlength="1000"></textarea>
       <label class="pub-check"><input type="checkbox" name="pub" value="1" checked> Hiện lời chúc của tôi ở cuối thiệp</label>
       <button class="btn-solid" type="submit">Gửi xác nhận</button>
       <p class="form-msg" id="rsvpMsg"></p>
@@ -207,9 +210,26 @@
 <section class="cream center pad" data-section="gift">
   <h2 class="serif-title reveal" data-text="notes.giftTitle"></h2>
   <p class="prose narrow reveal" data-text="notes.gift"></p>
+  <!-- tiền mừng: bao lì xì, bấm vào thì mở ra mã QR -->
   <div class="gift reveal">
-    <!-- <figure><img data-src="qrBride" alt="QR nhà gái" loading="lazy"><figcaption><b>Nhà gái</b><span data-text="notes.brideBank"></span></figcaption></figure> -->
-    <figure><img data-src="qrGroom" alt="QR nhà trai" loading="lazy"><figcaption><b>Nhà trai</b><span data-text="notes.groomBank"></span></figcaption></figure>
+    <!-- <div class="lixi">
+      <button type="button" class="lx" aria-expanded="false" aria-label="Mở bao lì xì Nhà gái">
+        <span class="lx-back"></span><img class="lx-bimg" data-src="envBack" alt="" draggable="false">
+        <span class="lx-card"><img data-src="qrBride" alt="QR Nhà gái" loading="lazy"><b>Nhà gái</b><span data-text="notes.brideBank"></span></span>
+        <span class="lx-front"><span class="lx-seal">囍</span><span class="lx-name">Nhà gái</span></span>
+        <span class="lx-flap"></span><img class="lx-fimg" data-src="envFront" alt="" draggable="false">
+      </button>
+      <p class="lx-hint">Chạm để mở lì xì</p>
+    </div> -->
+    <div class="lixi">
+      <button type="button" class="lx" aria-expanded="false" aria-label="Mở bao lì xì Nhà trai">
+        <span class="lx-back"></span><img class="lx-bimg" data-src="envBack" alt="" draggable="false">
+        <span class="lx-card"><img data-src="qrGroom" alt="QR Nhà trai" loading="lazy"><b>Nhà trai</b><span data-text="notes.groomBank"></span></span>
+        <span class="lx-front"><span class="lx-seal">囍</span><span class="lx-name">Nhà trai</span></span>
+        <span class="lx-flap"></span><img class="lx-fimg" data-src="envFront" alt="" draggable="false">
+      </button>
+      <p class="lx-hint">Chạm để mở lì xì</p>
+    </div>
   </div>
 </section>
 

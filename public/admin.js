@@ -89,6 +89,8 @@ const IMAGE_SLOTS = [
   ['footer', 'Nền chân trang', 'Phần cuối thiệp.'],
   ['qrBride', 'Mã QR mừng cưới — Nhà gái', 'Ảnh vuông.', true],
   ['qrGroom', 'Mã QR mừng cưới — Nhà trai', 'Ảnh vuông.', true],
+  ['envBack', 'Phong bì mừng cưới — thân sau (nắp mở)', 'PNG nền trong suốt: phong bì mở nắp, nhìn thấy lòng trong. Cần cả 2 ảnh phong bì; thiếu thì dùng bao lì xì đỏ.', true],
+  ['envFront', 'Phong bì mừng cưới — túi trước', 'PNG nền trong suốt: mặt túi phía trước (khoét chữ V phía trên). Cùng bề ngang với thân phong bì.', true],
 ];
 
 const PAGES = [
@@ -254,6 +256,10 @@ function renderImages() {
     <div style="margin-top:16px">
       <label class="check"><input type="checkbox" data-path="hero.vintage" ${state.hero.vintage ? 'checked' : ''}> <b>Bộ lọc tranh cổ điển</b></label>
       <p class="hint" style="margin:4px 0 0 24px">Làm video/ảnh bìa ngả màu ấm, dịu như tranh sơn dầu.</p>
+    </div>
+    <div style="margin-top:12px">
+      <label class="check"><input type="checkbox" data-path="hero.pageBg" ${state.hero.pageBg ? 'checked' : ''}> <b>Dùng ảnh bìa làm nền cho toàn bộ trang</b></label>
+      <p class="hint" style="margin:4px 0 0 24px">Ảnh bìa (ô "Ảnh bìa (đầu trang)") đứng yên phía sau khi cuộn; các khối màu trơn hơi trong suốt để thấy ảnh. Khối có ảnh nền riêng vẫn giữ ảnh của nó.</p>
     </div>
     <div style="margin-top:12px">
       <label class="check"><input type="checkbox" data-path="hero.flowers" ${state.hero.flowers !== false ? 'checked' : ''}> <b>Hoa dại đung đưa trên ảnh bìa</b></label>

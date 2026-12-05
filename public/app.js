@@ -22,12 +22,35 @@ async function init() {
   const pq = c.images?.venue; $('#plaqueImg').src = pq && !/ph-venue\.svg$/.test(pq) ? pq : '/img/plaque.svg';
   if (c.images && !c.images.venueBg) c.images.venueBg = c.images.hero;
   $$('[data-text]').forEach(el => { el.textContent = get(c, el.dataset.text) ?? ''; });
+  // tên bố mẹ: "Ông/Bà/và" chữ nhỏ thanh, tên riêng chữ to đậm; trên điện thoại mỗi người 1 dòng (xuống dòng trước "và")
+  $$('.parents p[data-text]').forEach(el => {
+    const TITLES = /^(ông|bà|và|&)$/i, frag = document.createDocumentFragment();
+    let name = null;
+    el.textContent.trim().split(/\s+/).forEach(w => {
+      if (TITLES.test(w)) {
+        name = null;
+        if (/^(và|&)$/i.test(w)) frag.append(Object.assign(document.createElement('br'), { className: 'm-br' }));
+        frag.append(Object.assign(document.createElement('span'), { className: 'pt', textContent: w }), ' ');
+      } else {
+        if (!name) { name = Object.assign(document.createElement('span'), { className: 'pn' }); frag.append(name, ' '); }
+        name.textContent += (name.textContent ? ' ' : '') + w;
+      }
+    });
+    if (el.textContent.trim()) el.replaceChildren(frag);
+  });
   // ảnh trong sổ: chưa chọn riêng thì dùng tạm ảnh dọc của phần ghép ảnh
   // ảnh cuốn sổ (tuỳ chọn): có thì thay cho cuốn sổ vẽ bằng CSS
   if (c.images?.binder) { $('.binder-img').style.backgroundImage = `url("${encodeURI(c.images.binder)}")`; $('.binder').classList.add('has-img'); }
   if (c.images && !c.images.storyPhoto) c.images.storyPhoto = c.images.collagePortrait || c.images.hero;
-  $$('[data-img]').forEach(el => { const u = c.images?.[el.dataset.img]; if (u) el.style.backgroundImage = `url("${encodeURI(u)}")`; });
+  $$('[data-img]').forEach(el => { const u = c.images?.[el.dataset.img]; if (u) el.style.backgroundImage = `url("${encodeURI(u)}")`; else el.classList.add('no-img'); });
+  // ảnh bìa làm nền cho toàn bộ trang
+  if (c.hero?.pageBg && c.images?.hero) {
+    const pb = $('#pageBg'); pb.style.backgroundImage = `url("${encodeURI(c.images.hero)}")`; pb.hidden = false;
+    document.body.classList.add('has-page-bg');
+  }
   $$('[data-src]').forEach(el => { el.src = c.images?.[el.dataset.src] || ''; });
+  // mừng cưới: có đủ 2 ảnh phong bì (thân sau + túi trước) thì dùng thay cho bao lì xì đỏ
+  if (c.images?.envBack && c.images?.envFront) $$('.lixi').forEach(w => w.classList.add('has-env'));
   setupFrames(c.frames || {});
   // header: huy hiệu + video nền (nếu có)
   $('#heroBadge').src = c.images?.heroBadge || '/img/badge.svg';
@@ -67,6 +90,15 @@ async function init() {
   setupOpener(c.opener, startMusic);
   setupFitNames();
   setupRsvp(c);
+  // bao lì xì tiền mừng: bấm để mở/đóng
+  $$('.lixi').forEach(w => {
+    const btn = $('.lx', w), hint = $('.lx-hint', w);
+    btn.addEventListener('click', () => {
+      const open = w.classList.toggle('open');
+      btn.setAttribute('aria-expanded', open);
+      hint.textContent = open ? 'Chạm lần nữa để đóng' : 'Chạm để mở lì xì';
+    });
+  });
   if (show('wishes')) setupWishes(c);
   setupReveal();
   setupParallax();

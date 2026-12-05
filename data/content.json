@@ -18,7 +18,7 @@
     "contactPhone": "0978203708"
   },
   "images": {
-    "hero": "/img/ph-hero.svg",
+    "hero": "/uploads/1796462818800-d37d8d26.jpg",
     "interlude1": "/uploads/1796460013125-26d3f98a.jpg",
     "story": "/uploads/1796437725767-30f8eda1.jpg",
     "interlude2": "/uploads/1796437639932-52d16dcb.webp",
@@ -35,7 +35,9 @@
     "frameOval": "/uploads/1796437622528-8c167b8a.png",
     "framePortrait": "/uploads/1796437877130-c0147da5.png",
     "storyPhoto": "/uploads/1796460522185-9df4297a.jpg",
-    "binder": "/uploads/story-binder.png"
+    "binder": "/uploads/story-binder.png",
+    "envBack": "/uploads/1796465219220-03586a13.png",
+    "envFront": "/uploads/1796465222318-01d09476.png"
   },
   "opener": {
     "enabled": true,
@@ -44,11 +46,12 @@
   },
   "hero": {
     "tagline": "Save the date",
-    "buttonText": "RSVP",
+    "buttonText": "Xác Nhận Tham Dự Cùng Chúng Mình",
     "video": "/uploads/hero-scene-d-14215801.mp4",
     "flowers": true,
     "vintage": true,
-    "videoPos": "center 50%"
+    "videoPos": "center 50%",
+    "pageBg": true
   },
   "welcome": {
     "title": "Thật vui vì\nbạn ở đây.",
@@ -201,7 +204,8 @@
     "notes": false,
     "gift": true,
     "music": true,
-    "theme": true
+    "theme": true,
+    "wishes": true
   },
-  "_rev": 7
+  "_rev": 11
 }
