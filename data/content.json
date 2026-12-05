@@ -201,11 +201,13 @@
     "travel": false,
     "schedule": false,
     "rsvp": true,
+    "rsvpHeroBtn": false,
+    "rsvpWishBtn": true,
     "notes": false,
     "gift": true,
     "music": true,
     "theme": true,
     "wishes": true
   },
-  "_rev": 11
+  "_rev": 12
 }

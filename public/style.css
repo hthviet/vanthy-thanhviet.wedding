@@ -165,8 +165,10 @@ body.ready:not(.gated) .hero-center{transform:none}
 .parallax{top:-15%;bottom:-15%;will-change:transform}
 
 /* ghép ảnh trong khung tranh (sau phần hai gia đình) — tọa độ theo khung 2828×1753 */
-.collage{position:relative;overflow:hidden;background:#2b2518;aspect-ratio:2828/1753}
-.collage-stage{position:absolute;left:0;top:0;width:100%;height:100%;container-type:inline-size}
+/* cụm 3 khung luôn nằm trọn trong màn hình: khung chiếm ~28% bề ngang và ~57% bề cao (theo bề ngang) của "sân khấu";
+   sân khấu co giãn theo cả chiều ngang lẫn chiều cao màn hình, tường nền phủ kín cả phần */
+.collage{--hs:min(100svh,194vw);position:relative;overflow:hidden;background:#2b2518;height:var(--hs)}
+.collage-stage{position:absolute;left:50%;top:50%;width:min(100vw / .34,var(--hs) / .66);aspect-ratio:2828/1753;transform:translate(-50%,-50%);container-type:inline-size}
 .collage .bg{background-color:#3a3325;background-position:center 40%}
 .collage .bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 30%,rgba(0,0,0,.45) 100%)}
 .cf{position:absolute;margin:0;transform-origin:50% 50%;filter:drop-shadow(0 1.2cqw 1.4cqw rgba(0,0,0,.5))}
@@ -188,11 +190,6 @@ body.ready:not(.gated) .hero-center{transform:none}
 .collage.in .cf{opacity:1;transform:rotate(var(--r))}
 .collage.in .cf-oval{transition-delay:.2s}.collage.in .cf-port{transition-delay:.4s}
 .cf-text{opacity:0;transition:opacity 1.4s ease .9s}.collage.in .cf-text{opacity:1}
-@media (max-width:820px){
-  /* điện thoại: phóng to cụm khung, cắt bớt tường hai bên */
-  .collage{aspect-ratio:auto;height:min(176vw,1000px)}
-  .collage-stage{width:300vw;height:186vw;left:-100vw;top:calc(min(176vw,1000px) / 2 - 93vw)}
-}
 @media (prefers-reduced-motion:reduce){.cf,.cf-text{opacity:1!important;transform:rotate(var(--r))!important;transition:none}}
 
 /* story */

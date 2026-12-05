@@ -445,7 +445,7 @@ const SECTIONS = {
   texts: [['welcome', 'Lời chào'], ['story', 'Chuyện tình yêu']],
   details: [['ceremony', 'Lễ & Tiệc'], ['travel', 'Đường đi & nơi lưu trú']],
   schedule: [['schedule', 'Lịch trình trong ngày']],
-  rsvpcfg: [['rsvp', 'Phần xác nhận tham dự (form và nút RSVP ở đầu trang)'], ['notes', 'Ghi chú (trẻ em, trang phục)'], ['gift', 'Mừng cưới (tài khoản, mã QR)']],
+  rsvpcfg: [['rsvp', 'Phần xác nhận tham dự (form và mọi nút RSVP)'], ['rsvpHeroBtn', 'Nút “Xác nhận tham dự” ở đầu trang'], ['rsvpWishBtn', 'Nút “Gửi lời chúc của bạn” ở cuối thiệp'], ['notes', 'Ghi chú (trẻ em, trang phục)'], ['gift', 'Mừng cưới (tài khoản, mã QR)']],
   music: [['music', 'Nhạc nền (nút nhạc và tự phát)']],
   theme: [['theme', 'Dùng bảng màu tuỳ chỉnh (tắt = màu mặc định của thiệp)']],
   guests: [['rsvp', 'Nhận xác nhận tham dự từ khách (tắt = ẩn form, khách không gửi được)'], ['wishes', 'Lời chúc của khách ở cuối thiệp (bong bóng thoại)']],

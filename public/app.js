@@ -14,7 +14,8 @@ async function init() {
   document.title = `${c.couple.bride} & ${c.couple.groom} — Thiệp cưới`;
   // Bật/tắt từng phần trên thiệp (Quản trị → ô "Hiển thị trên thiệp" ở mỗi mục). Chưa đặt = hiện.
   const show = k => c.sections?.[k] !== false;
-  $$('[data-section]').forEach(el => { el.hidden = !show(el.dataset.section); });
+  // data-section có thể ghi nhiều khoá (cách nhau dấu cách): chỉ hiện khi tất cả đều bật — vd. nút RSVP cần cả phần RSVP lẫn công tắc riêng của nút
+  $$('[data-section]').forEach(el => { el.hidden = !el.dataset.section.split(/\s+/).every(show); });
   if (show('theme')) for (const [k, v] of Object.entries(c.theme || {})) if (v) document.documentElement.style.setProperty(`--${k}`, v);
 
   // khối Ngày & Địa điểm: nhãn mặc định, khung chữ (ảnh "venue" hoặc khung vẽ sẵn), nền ngang (mặc định ảnh bìa)
