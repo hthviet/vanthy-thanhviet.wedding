@@ -174,7 +174,8 @@ function setupFitNames() {
     const room = Math.min(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
       p.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight),
       document.documentElement.clientWidth - 40); // lưới/flex có thể nở theo chữ — giới hạn thêm theo bề ngang màn hình
-    const need = el.classList.contains('names-split') ? splitWidth(el) : textWidth(el);
+    // dạng lưới (máy tính, "&" đứng giữa) cần chỗ cho 2 cột bằng nhau; dạng canh giữa cả cụm (điện thoại) chỉ cần đúng bề rộng chữ
+    const need = el.classList.contains('names-split') && cs.display === 'grid' ? splitWidth(el) : textWidth(el);
     if (room > 0 && need > room) el.style.fontSize = Math.floor(base * room / need * 0.97) + 'px';
   };
   fit();
