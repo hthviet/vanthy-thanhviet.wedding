@@ -125,3 +125,15 @@ th{background:#faf8f2;font-size:11px;text-transform:uppercase;letter-spacing:.06
   .side-foot{grid-auto-flow:column}
   .topbar,.page{padding-left:16px;padding-right:16px}
 }
+
+/* đa ngôn ngữ */
+.lang-edit{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:#fff}
+.lang-edit button{border:0;background:none;font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;cursor:pointer;color:var(--muted)}
+.lang-edit button.on{background:var(--sage);color:#fff}
+.lang-edit small{font-size:11px;opacity:.8;margin-left:2px}
+.lang-banner{margin:0 0 18px;padding:12px 16px;border-radius:10px;background:#eef1e6;border:1px solid #d5dcc4;color:#4b5530;font-size:13px;line-height:1.55}
+.lang-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--sage);color:#fff;font-size:10px;letter-spacing:.08em;vertical-align:1px}
+.lang-tag.muted{background:#d9d6cc;color:#6c6a62}
+.field.shared input,.field.shared textarea,.field.shared select{opacity:.6}
+.src-text{font-size:12px;color:var(--muted);line-height:1.5;padding:6px 10px;border-left:2px solid #d5dcc4;background:#fafaf6;white-space:pre-line;max-height:7.5em;overflow:auto}
+.src-text b{font-size:10px;letter-spacing:.08em;color:#8a8a80;margin-right:4px}

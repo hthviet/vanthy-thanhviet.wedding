@@ -7,11 +7,124 @@ const get = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeUrl = u => (/^(https?:|\/|mailto:|tel:)/i.test(u || '') ? u : '#');
 
+// ---------- đa ngôn ngữ (VI / EN) ----------
+// Nội dung: bản tiếng Việt ở khoá gốc (vd. story.text), bản tiếng Anh ở khoá + "_en" (story.text_en).
+// Ô nào chưa dịch thì hiện tiếng Việt. Chọn ngôn ngữ: ?lang=en trên link > lựa chọn trước đó của khách > ngôn ngữ máy.
+const LANGS = ['vi', 'en'];
+let LANG = 'vi';
+const tr = (c, p) => {
+  if (LANG !== 'vi') { const v = get(c, `${p}_${LANG}`); if (v != null && String(v).trim() !== '') return v; }
+  return get(c, p);
+};
+// chữ cố định của giao diện. Chữ có sẵn trong index.html (data-i18n…) lấy bản tiếng Việt từ chính trang.
+const UI_VI = {
+  title: 'Thiệp cưới', website: 'Xem website ↗', photo: n => `Ảnh ${n}`,
+  vegAll: n => `Cả ${n} người ăn chay`, vegN: n => `${n} suất chay`,
+  sending: 'Đang gửi…', thanks: 'Cảm ơn bạn!', err: 'Có lỗi, vui lòng thử lại.',
+  errName: 'Vui lòng nhập họ tên', errClosed: 'Thiệp hiện không nhận xác nhận tham dự',
+  wishLabel: 'Lời chúc', wishTitle: 'Gửi đến cô dâu & chú rể', wishEmpty: 'Hãy là người đầu tiên gửi lời chúc đến hai bạn nhé!',
+  openerEyebrow: 'Trân trọng kính mời', openerBtn: 'Mở thiệp', hintOpen: 'Chạm để mở lì xì', hintClose: 'Chạm lần nữa để đóng',
+};
+const UI_EN = {
+  title: 'Wedding Invitation', website: 'Visit website ↗', photo: n => `Photo ${n}`,
+  vegAll: n => `All ${n} vegetarian`, vegN: n => `${n} vegetarian ${n > 1 ? 'meals' : 'meal'}`,
+  sending: 'Sending…', thanks: 'Thank you!', err: 'Something went wrong, please try again.',
+  errName: 'Please enter your name', errClosed: 'RSVP is now closed',
+  wishLabel: 'Wishes', wishTitle: 'For the bride & groom', wishEmpty: 'Be the first to send your wishes to the couple!',
+  openerEyebrow: 'You are cordially invited', openerBtn: 'Open invitation', hintOpen: 'Tap to open', hintClose: 'Tap again to close',
+  // chữ trong index.html
+  cdD: 'Days', cdH: 'Hours', cdM: 'Minutes', cdS: 'Seconds', map: 'View map ↗',
+  fName: 'Full name *', fPhone: 'Phone number', fAttend: 'Attendance', fYes: 'Joyfully accept', fNo: 'Regretfully decline',
+  fSideAria: 'Guest of', fSide: 'Guest of…', fBride: "Bride's family", fGroom: "Groom's family",
+  fGuestsAria: 'Number of guests', g1: '1 guest', g2: '2 guests', g3: '3 guests', g4: '4 guests', g5: '5+ guests',
+  fDietAria: 'Menu', fMeat: 'Regular menu', fVeg: 'Vegetarian', fVegCount: 'Vegetarian meals',
+  fMsg: 'Your wishes for the couple', fPub: 'Show my wish on the invitation', fSubmit: 'Send RSVP',
+  wishCta: 'Send Your Wishes ↗', toTop: 'Back to top', aOpener: 'Open the wedding invitation', aMusic: 'Play / pause music',
+  hMusic: 'Tap to play music', aCollage: 'Wedding photos', aLixi: 'Open the gift envelope', lbClose: 'Close', lbPrev: 'Previous', lbNext: 'Next',
+};
+const ui = (k, ...a) => { const v = (LANG === 'en' ? UI_EN : UI_VI)[k] ?? UI_VI[k]; return typeof v === 'function' ? v(...a) : v; };
+// vài ô có chữ mặc định: khi chưa dịch mà vẫn là chữ mặc định tiếng Việt thì dùng chữ mặc định tiếng Anh
+const DEFAULT_KEY = { 'wishes.label': 'wishLabel', 'wishes.title': 'wishTitle', 'opener.eyebrow': 'openerEyebrow', 'opener.button': 'openerBtn', 'rsvp.thanks': 'thanks' };
+const txt = (c, p) => {
+  const v = tr(c, p), k = DEFAULT_KEY[p];
+  if (!k) return v;
+  if (v == null || v === '') return p === 'opener.eyebrow' && v === '' ? '' : ui(k);
+  return LANG !== 'vi' && v === UI_VI[k] ? ui(k) : v;
+};
+const hasTranslation = c => /_en":"(?!")/.test(JSON.stringify(c));
+function pickLang(c) {
+  const q = new URLSearchParams(location.search).get('lang');
+  if (LANGS.includes(q)) return q;
+  if (!hasTranslation(c)) return 'vi';
+  try { const s = localStorage.getItem('lang'); if (LANGS.includes(s)) return s; } catch {}
+  if (c.lang?.auto !== false) return /^vi\b/i.test(navigator.language || 'vi') ? 'vi' : 'en';
+  return 'vi';
+}
+
+// điền toàn bộ chữ theo ngôn ngữ đang chọn — gọi lại mỗi khi khách đổi VI / EN
+function renderTexts(c) {
+  document.documentElement.lang = LANG;
+  document.title = `${tr(c, 'couple.bride')} & ${tr(c, 'couple.groom')} — ${ui('title')}`;
+  $$('[data-text]').forEach(el => { el.textContent = txt(c, el.dataset.text) ?? ''; });
+  // chữ cố định trong trang: lần đầu ghi nhớ bản tiếng Việt có sẵn
+  $$('[data-i18n]').forEach(el => { el.dataset.vi ??= el.textContent; el.textContent = LANG === 'vi' ? el.dataset.vi : (UI_EN[el.dataset.i18n] ?? el.dataset.vi); });
+  [['ph', 'placeholder'], ['aria', 'aria-label'], ['hint', 'data-hint']].forEach(([k, attr]) => {
+    $$(`[data-i18n-${k}]`).forEach(el => {
+      const key = el.getAttribute(`data-i18n-${k}`), keep = `data-vi-${k}`;
+      if (!el.hasAttribute(keep)) el.setAttribute(keep, el.getAttribute(attr) ?? '');
+      el.setAttribute(attr, LANG === 'vi' ? el.getAttribute(keep) : (UI_EN[key] ?? el.getAttribute(keep)));
+    });
+  });
+  // tên bố mẹ: "Ông/Bà/và" (hoặc Mr./Mrs./and) chữ nhỏ thanh, tên riêng chữ to đậm; trên điện thoại mỗi người 1 dòng
+  $$('.parents p[data-text$="Parents"]').forEach(el => {
+    const TITLES = /^(ông|bà|và|&|mr\.?|mrs\.?|ms\.?|and)$/i, frag = document.createDocumentFragment();
+    let name = null;
+    el.textContent.trim().split(/\s+/).forEach(w => {
+      if (TITLES.test(w)) {
+        name = null;
+        if (/^(và|&|and)$/i.test(w)) frag.append(Object.assign(document.createElement('br'), { className: 'm-br' }));
+        frag.append(Object.assign(document.createElement('span'), { className: 'pt', textContent: w }), ' ');
+      } else {
+        if (!name) { name = Object.assign(document.createElement('span'), { className: 'pn' }); frag.append(name, ' '); }
+        name.textContent += (name.textContent ? ' ' : '') + w;
+      }
+    });
+    if (el.textContent.trim()) el.replaceChildren(frag);
+  });
+  $('#openerEyebrow').textContent = txt(c, 'opener.eyebrow');
+  $('#openerBtn').textContent = txt(c, 'opener.button');
+  // nơi lưu trú
+  $('#stays').innerHTML = (c.travel?.stays || []).map((s, i) => `
+    <div><span class="heart">♥</span><b>${esc(tr(c, `travel.stays.${i}.name`))}</b><span>${esc(tr(c, `travel.stays.${i}.place`))}</span>
+    ${s.url ? `<a class="link" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${ui('website')}</a>` : ''}</div>`).join('');
+  // lịch trình (mục mới cần được theo dõi hiệu ứng hiện dần)
+  $('#timeline').innerHTML = (c.schedule?.items || []).map((it, i) => `
+    <div class="tl-item reveal"><svg viewBox="0 0 48 48">${ICONS[it.icon] || ICONS.heart}</svg>
+    <b>${esc(tr(c, `schedule.items.${i}.time`))}</b><span>${esc(tr(c, `schedule.items.${i}.label`))}</span></div>`).join('');
+  window.observeReveal?.($$('#timeline .reveal'));
+  $$('#gallery img').forEach((im, i) => { im.alt = ui('photo', i + 1); });
+}
+
+// nút VI / EN: đổi ngay tại chỗ, không tải lại trang (nhạc và vị trí đang xem giữ nguyên)
+function setupLangSwitch(c) {
+  const box = $('#langSwitch');
+  box.hidden = !(c.lang?.switcher !== false && hasTranslation(c));
+  const sync = () => $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === LANG)));
+  sync();
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button[data-lang]');
+    if (!b || b.dataset.lang === LANG) return;
+    LANG = b.dataset.lang;
+    try { localStorage.setItem('lang', LANG); } catch {}
+    renderTexts(c); window.syncDiet?.(); window.renderWishes?.(); window.refitText?.(); sync();
+  });
+}
+
 async function init() {
   const c = await fetch('/api/content', { cache: 'no-store' }).then(r => r.json());
   window.CONTENT = c;
 
-  document.title = `${c.couple.bride} & ${c.couple.groom} — Thiệp cưới`;
+  LANG = pickLang(c);
   // Bật/tắt từng phần trên thiệp (Quản trị → ô "Hiển thị trên thiệp" ở mỗi mục). Chưa đặt = hiện.
   const show = k => c.sections?.[k] !== false;
   // data-section có thể ghi nhiều khoá (cách nhau dấu cách): chỉ hiện khi tất cả đều bật — vd. nút RSVP cần cả phần RSVP lẫn công tắc riêng của nút
@@ -22,23 +135,8 @@ async function init() {
   c.event ??= {}; c.event.dateLabel ||= 'Date'; c.event.venueLabel ||= 'Venue';
   const pq = c.images?.venue; $('#plaqueImg').src = pq && !/ph-venue\.svg$/.test(pq) ? pq : '/img/plaque.svg';
   if (c.images && !c.images.venueBg) c.images.venueBg = c.images.hero;
-  $$('[data-text]').forEach(el => { el.textContent = get(c, el.dataset.text) ?? ''; });
-  // tên bố mẹ: "Ông/Bà/và" chữ nhỏ thanh, tên riêng chữ to đậm; trên điện thoại mỗi người 1 dòng (xuống dòng trước "và")
-  $$('.parents p[data-text]').forEach(el => {
-    const TITLES = /^(ông|bà|và|&)$/i, frag = document.createDocumentFragment();
-    let name = null;
-    el.textContent.trim().split(/\s+/).forEach(w => {
-      if (TITLES.test(w)) {
-        name = null;
-        if (/^(và|&)$/i.test(w)) frag.append(Object.assign(document.createElement('br'), { className: 'm-br' }));
-        frag.append(Object.assign(document.createElement('span'), { className: 'pt', textContent: w }), ' ');
-      } else {
-        if (!name) { name = Object.assign(document.createElement('span'), { className: 'pn' }); frag.append(name, ' '); }
-        name.textContent += (name.textContent ? ' ' : '') + w;
-      }
-    });
-    if (el.textContent.trim()) el.replaceChildren(frag);
-  });
+  renderTexts(c);
+  setupLangSwitch(c);
   // ảnh trong sổ: chưa chọn riêng thì dùng tạm ảnh dọc của phần ghép ảnh
   // ảnh cuốn sổ (tuỳ chọn): có thì thay cho cuốn sổ vẽ bằng CSS
   if (c.images?.binder) { $('.binder-img').style.backgroundImage = `url("${encodeURI(c.images.binder)}")`; $('.binder').classList.add('has-img'); }
@@ -68,22 +166,12 @@ async function init() {
   $$('[data-href]').forEach(el => { el.href = safeUrl(get(c, el.dataset.href)); });
   $$('[data-href-mail]').forEach(el => { el.href = 'mailto:' + (get(c, el.dataset.hrefMail) || ''); });
 
-  // nơi lưu trú
-  $('#stays').innerHTML = (c.travel?.stays || []).map(s => `
-    <div><span class="heart">♥</span><b>${esc(s.name)}</b><span>${esc(s.place)}</span>
-    ${s.url ? `<a class="link" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">Xem website ↗</a>` : ''}</div>`).join('');
-
-  // lịch trình
-  $('#timeline').innerHTML = (c.schedule?.items || []).map(it => `
-    <div class="tl-item reveal"><svg viewBox="0 0 48 48">${ICONS[it.icon] || ICONS.heart}</svg>
-    <b>${esc(it.time)}</b><span>${esc(it.label)}</span></div>`).join('');
-
   // màu trang phục
   $('#swatches').innerHTML = (c.notes?.colors || []).map(col => `<i style="background:${esc(col)}"></i>`).join('');
 
   // album
   const imgs = c.gallery?.images || [];
-  $('#gallery').innerHTML = imgs.map((u, i) => `<img src="${esc(u)}" data-i="${i}" alt="Ảnh ${i + 1}" loading="lazy" class="reveal">`).join('');
+  $('#gallery').innerHTML = imgs.map((u, i) => `<img src="${esc(u)}" data-i="${i}" alt="${esc(ui('photo', i + 1))}" loading="lazy" class="reveal">`).join('');
   setupLightbox(imgs);
   setupJustified($('#gallery'));
 
@@ -98,7 +186,7 @@ async function init() {
     btn.addEventListener('click', () => {
       const open = w.classList.toggle('open');
       btn.setAttribute('aria-expanded', open);
-      if (useHint) hint.textContent = open ? 'Chạm lần nữa để đóng' : 'Chạm để mở lì xì';
+      if (useHint) hint.textContent = ui(open ? 'hintClose' : 'hintOpen');
     });
   });
   if (show('wishes')) setupWishes(c);
@@ -154,8 +242,8 @@ function setupFrames(frames) {
 
 // tên cô dâu & chú rể luôn nằm trên 1 dòng: thu nhỏ chữ khi màn hình hẹp (không phóng to quá cỡ gốc trong CSS)
 function setupFitNames() {
-  const els = $$('.hero-names, .hero-meta, .signature, .names, .opener-names, .parents p[data-text], .wishes [data-text^="wishes."], .footer-info .meta, .footer-info [data-text="footer.text"]');
-  const fit = () => { els.forEach(fitOne); sameSize($$('.parents p[data-text]')); };
+  const els = $$('.hero-names, .hero-meta, .signature, .names, .opener-names, .parents p[data-text$="Parents"], .wishes [data-text^="wishes."], .footer-info .meta, .footer-info [data-text="footer.text"]');
+  const fit = () => { els.forEach(fitOne); sameSize($$('.parents p[data-text$="Parents"]')); };
   // 2 bên Nhà gái / Nhà trai dùng chung cỡ chữ (lấy cỡ nhỏ hơn) để trông cân đối
   const sameSize = group => {
     const min = Math.min(...group.map(el => parseFloat(getComputedStyle(el).fontSize)));
@@ -226,8 +314,6 @@ function setupMusic(m) {
 function setupOpener(o = {}, startMusic) {
   if (o.enabled === false) return;
   const el = $('#opener'), btn = $('#openerBtn');
-  $('#openerEyebrow').textContent = o.eyebrow ?? 'Trân trọng kính mời';
-  btn.textContent = o.button || 'Mở thiệp';
   $('.opener-badge-img').src = $('#heroBadge').src || '/img/badge.svg';
   el.hidden = false;
   document.body.classList.add('gated');
@@ -249,25 +335,26 @@ function setupRsvp(c) {
     const going = f.attending.value !== 'no', n = parseInt(f.guests.value, 10) || 1, veg = f.diet.value === 'veg';
     diet.hidden = !going;
     const keep = vc.value;
-    vc.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${i + 1 === n && n > 1 ? `Cả ${n} người ăn chay` : `${i + 1} suất chay`}</option>`).join('');
+    vc.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${esc(i + 1 === n && n > 1 ? ui('vegAll', n) : ui('vegN', i + 1))}</option>`).join('');
     vc.value = keep && +keep <= n ? keep : String(n);
     vc.hidden = !(going && veg && n > 1);
   };
   f.addEventListener('change', syncDiet); f.addEventListener('reset', () => setTimeout(syncDiet)); syncDiet();
+  window.syncDiet = syncDiet; // đổi ngôn ngữ → viết lại các lựa chọn số suất chay
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(f));
     data.veg = data.attending !== 'no' && data.diet === 'veg' ? (parseInt(f.guests.value, 10) > 1 ? +data.vegCount : 1) : 0;
     delete data.diet; delete data.vegCount; data.pub = f.pub.checked ? 1 : 0;
     if (data.attending === 'no') data.guests = 0;
-    const btn = $('button', f); btn.disabled = true; msg.textContent = 'Đang gửi…';
+    const btn = $('button', f); btn.disabled = true; msg.textContent = ui('sending');
     try {
       const r = await fetch('/api/rsvp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error);
-      f.reset(); msg.textContent = c.rsvp?.thanks || 'Cảm ơn bạn!';
+      if (!r.ok) throw new Error(LANG === 'vi' ? j.error : ui(r.status === 400 ? 'errName' : r.status === 403 ? 'errClosed' : 'err'));
+      f.reset(); msg.textContent = txt(c, 'rsvp.thanks');
       if (data.pub && String(data.message || '').trim()) window.loadWishes?.(); // lời chúc vừa gửi hiện ngay ở cuối thiệp
-    } catch (err) { msg.textContent = err.message || 'Có lỗi, vui lòng thử lại.'; }
+    } catch (err) { msg.textContent = err.message || ui('err'); }
     btn.disabled = false;
   });
 }
@@ -275,8 +362,6 @@ function setupRsvp(c) {
 // lời chúc của khách: hiện tối đa vài bong bóng mỗi lượt, lần lượt đổi sang nhóm khác
 function setupWishes(c) {
   const box = $('.wishes'), cloud = $('#wishCloud');
-  c.wishes = { label: 'Lời chúc', title: 'Gửi đến cô dâu & chú rể', ...c.wishes };
-  $$('[data-text^="wishes."]', box).forEach(el => { el.textContent = c.wishes[el.dataset.text.split('.')[1]] || ''; });
   box.hidden = false;
   window.refitText?.();
   let list = [], page = 0, timer;
@@ -294,7 +379,7 @@ function setupWishes(c) {
     page %= pages;
     const items = list.slice(page * n, page * n + n);
     cloud.replaceChildren(...(items.length ? items.map((w, i) => bubble(w.message, w.name, i))
-      : [Object.assign(bubble('Hãy là người đầu tiên gửi lời chúc đến hai bạn nhé!', '', 0), { className: 'wish empty' })]));
+      : [Object.assign(bubble(ui('wishEmpty'), '', 0), { className: 'wish empty' })]));
     requestAnimationFrame(() => requestAnimationFrame(() => $$('.wish', cloud).forEach(w => w.classList.add('on'))));
     clearInterval(timer);
     if (pages > 1) timer = setInterval(() => { // 9 giây đổi sang nhóm lời chúc kế tiếp
@@ -302,6 +387,7 @@ function setupWishes(c) {
       setTimeout(() => { cloud.classList.remove('fade'); page++; render(); }, 700);
     }, 9000);
   };
+  window.renderWishes = render;
   window.loadWishes = async () => {
     try { list = await (await fetch('/api/wishes')).json(); } catch { list = []; }
     page = 0; render();
@@ -353,6 +439,7 @@ function setupJustified(box) {
 function setupReveal() {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
   $$('.reveal, .collage').forEach(el => io.observe(el));
+  window.observeReveal = els => els.forEach(el => io.observe(el));
 }
 
 function setupParallax() {

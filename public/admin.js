@@ -11,6 +11,13 @@ let state = null;
 let dirty = false;
 let current = 'images';
 
+// ---------- đa ngôn ngữ ----------
+// Bản tiếng Việt lưu ở khoá gốc (vd. story.text), bản tiếng Anh ở khoá + "_en" (story.text_en).
+// Ô nào để trống bản tiếng Anh thì thiệp hiện tiếng Việt.
+let editLang = (() => { try { return localStorage.getItem('adminLang') === 'en' ? 'en' : 'vi'; } catch { return 'vi'; } })();
+const NO_TRANSLATE = new Set(['couple.brideInitial', 'couple.groomInitial', 'event.contactEmail', 'event.contactPhone']);
+const canTranslate = (path, type = 'text') => ['text', 'textarea', 'textarea-sm'].includes(type) && !NO_TRANSLATE.has(path);
+
 // ---------- API ----------
 async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) } });
@@ -98,7 +105,7 @@ const PAGES = [
   { id: 'gallery', title: 'Album ảnh', render: renderGallery },
   { id: 'couple', title: 'Cô dâu & Chú rể', groups: [
     { title: 'Tên', fields: [['couple.bride', 'Tên cô dâu'], ['couple.groom', 'Tên chú rể'], ['couple.brideInitial', 'Chữ cái đầu cô dâu'], ['couple.groomInitial', 'Chữ cái đầu chú rể']] },
-    { title: 'Gia đình', fields: [['couple.brideParents', 'Bố mẹ cô dâu'], ['couple.groomParents', 'Bố mẹ chú rể']] },
+    { title: 'Gia đình', fields: [['couple.brideParentsLabel', 'Dòng trên tên bố mẹ cô dâu (vd. Nhà gái)'], ['couple.brideParents', 'Bố mẹ cô dâu'], ['couple.groomParentsLabel', 'Dòng trên tên bố mẹ chú rể (vd. Nhà trai)'], ['couple.groomParents', 'Bố mẹ chú rể']] },
   ] },
   { id: 'event', title: 'Ngày & Địa điểm', groups: [
     { title: 'Thời gian', fields: [['event.datetime', 'Ngày giờ (dùng cho đồng hồ đếm ngược)', 'datetime'], ['event.dateLabel', 'Chữ lớn trên khung (dòng 1) — VD: Date / Ngày cưới'], ['event.venueLabel', 'Chữ lớn trên khung (dòng 2) — VD: Venue / Địa điểm'], ['event.dateText', 'Ngày hiển thị'], ['event.lunarText', 'Ngày âm lịch']] },
@@ -132,6 +139,11 @@ const PAGES = [
       list: { path: 'notes.colors', label: 'màu', scalar: true, blank: '#888888', cols: '1fr auto', item: [['', 'Màu gợi ý', 'color']] } },
     { title: 'Mừng cưới', fields: [['notes.giftTitle', 'Tiêu đề'], ['notes.gift', 'Nội dung', 'textarea'], ['notes.brideBank', 'Tài khoản nhà gái'], ['notes.groomBank', 'Tài khoản nhà trai']] },
   ] },
+  { id: 'lang', title: 'Ngôn ngữ', groups: [
+    { title: 'Thiệp song ngữ: Tiếng Việt / English',
+      hint: 'Bấm "English" ở thanh trên cùng để nhập bản tiếng Anh cho từng ô chữ (mỗi ô có kèm bản tiếng Việt để đối chiếu). Ô nào để trống thì thiệp hiện tiếng Việt. Nút VI / EN chỉ hiện trên thiệp khi đã có ít nhất một bản dịch. Muốn khách nước ngoài mở thẳng bản tiếng Anh: gửi link có thêm ?lang=en ở cuối.',
+      fields: [['lang.switcher', 'Hiện nút chuyển ngôn ngữ VI / EN ở góc trên thiệp', 'checkbox'], ['lang.auto', 'Khách dùng điện thoại/máy tính cài ngôn ngữ khác tiếng Việt → tự mở bản tiếng Anh', 'checkbox']] },
+  ] },
   { id: 'music', title: 'Nhạc nền', render: renderMusic },
   { id: 'theme', title: 'Màu chủ đạo', groups: [
     { title: 'Bảng màu thiệp', hint: 'Đổi màu để phù hợp với chủ đề đám cưới.', fields: [['theme.cream', 'Nền kem', 'color'], ['theme.sage', 'Xanh rêu (chữ chính)', 'color'], ['theme.olive', 'Ô-liu đậm', 'color'], ['theme.brown', 'Nâu đậm', 'color']] },
@@ -142,8 +154,12 @@ const PAGES = [
 
 // ---------- render chung ----------
 function fieldHTML(path, label, type = 'text') {
+  const tr = editLang !== 'vi' && canTranslate(path, type);
+  const shared = editLang !== 'vi' && !tr;
+  const src = tr ? String(get(state, path) ?? '') : '';
+  if (tr) path = `${path}_${editLang}`;
   const v = get(state, path) ?? '';
-  const a = `data-path="${esc(path)}"`;
+  const a = `data-path="${esc(path)}"${tr ? ` placeholder="${esc(src.replace(/\s+/g, ' ').slice(0, 120))}"` : ''}`;
   let input;
   if (type === 'textarea') input = `<textarea ${a}>${esc(v)}</textarea>`;
   else if (type === 'textarea-sm') input = `<textarea ${a} style="min-height:64px">${esc(v)}</textarea>`;
@@ -151,7 +167,24 @@ function fieldHTML(path, label, type = 'text') {
   else if (type === 'color') input = `<div class="check"><input type="color" ${a} value="${esc(v)}"><input type="text" class="inp" data-mirror="${esc(path)}" value="${esc(v)}" style="width:110px"></div>`;
   else if (type === 'checkbox') input = `<label class="check"><input type="checkbox" ${a} ${v ? 'checked' : ''}> Bật</label>`;
   else input = `<input type="${type === 'url' ? 'url' : 'text'}" ${a} value="${esc(v)}">`;
-  return `<div class="field"><label>${esc(label)}</label>${input}</div>`;
+  const tag = tr ? ' <span class="lang-tag">EN</span>' : shared ? ' <span class="lang-tag muted">dùng chung</span>' : '';
+  const ref = tr ? `<div class="src-text"><b>VI</b>${src.trim() ? esc(src) : '<i>(chưa có bản tiếng Việt)</i>'}</div>` : '';
+  return `<div class="field${tr ? ' tr' : ''}${shared ? ' shared' : ''}"><label>${esc(label)}${tag}</label>${input}${ref}</div>`;
+}
+
+// đếm số ô đã dịch (trên các trang có ô chữ)
+function translationCount() {
+  let total = 0, done = 0;
+  const one = (p, type) => { if (!canTranslate(p, type) || !String(get(state, p) ?? '').trim()) return; total++; if (String(get(state, `${p}_en`) ?? '').trim()) done++; };
+  PAGES.forEach(pg => (pg.groups || []).forEach(g => {
+    g.fields.forEach(([p, , type]) => one(p, type));
+    if (g.list && !g.list.scalar) (get(state, g.list.path) || []).forEach((_, i) => g.list.item.forEach(([k, , type]) => { if (k && k !== '_icon' && type !== 'icon') one(`${g.list.path}.${i}.${k}`, type); }));
+  }));
+  return [done, total];
+}
+function syncLangEdit() {
+  $$('#langEdit button').forEach(b => b.classList.toggle('on', b.dataset.lang === editLang));
+  const [d, t] = translationCount(); $('#trCount').textContent = t ? `${d}/${t}` : '';
 }
 
 function listHTML(L) {
@@ -197,6 +230,7 @@ document.addEventListener('input', e => {
   set(state, el.dataset.path, el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value);
   const m = $(`[data-mirror="${CSS.escape(el.dataset.path)}"]`); if (m) m.value = el.value;
   if (el.tagName === 'SELECT' && el.dataset.path.endsWith('.icon')) { const svg = el.closest('.list-row')?.querySelector('.icon-prev'); if (svg) svg.innerHTML = ICONS[el.value] || ''; }
+  if (el.closest('.field.tr') || editLang === 'vi') syncLangEdit();
   markDirty();
 });
 document.addEventListener('change', e => { if (e.target.type === 'checkbox' && e.target.dataset.path) { set(state, e.target.dataset.path, e.target.checked); markDirty(); } });
@@ -470,6 +504,8 @@ async function go(id) {
   scrollTo(0, 0);
   await (page.render || renderGroups)(page);
   addShowBox(id);
+  if (editLang !== 'vi' && page.groups) $('#page').insertAdjacentHTML('afterbegin', `<p class="lang-banner">Đang nhập <b>bản tiếng Anh</b>. Dưới mỗi ô là bản tiếng Việt để đối chiếu; ô để trống sẽ hiện tiếng Việt trên thiệp. Ô ghi “dùng chung” (ngày giờ, màu, đường link…) giống nhau ở cả hai ngôn ngữ.</p>`);
+  if (editLang !== 'vi' && !page.groups) $('#page').insertAdjacentHTML('afterbegin', `<p class="lang-banner">Trang này không có chữ cần dịch — ảnh, nhạc và danh sách khách dùng chung cho cả hai ngôn ngữ.</p>`);
 }
 function addShowBox(id) { if (current === id && !$('#page .show-box')) $('#page').insertAdjacentHTML('afterbegin', showBoxHTML(id)); }
 
@@ -488,6 +524,13 @@ async function start() {
   state.images ??= {};
   state.opener = { enabled: true, eyebrow: 'Trân trọng kính mời', button: 'Mở thiệp', ...state.opener }; // mặc định: bật
   state.sections = { ...Object.fromEntries(ALL_SECTIONS.map(k => [k, true])), ...state.sections }; // mặc định: hiện tất cả
+  state.lang = { switcher: true, auto: true, ...state.lang }; // mặc định: hiện nút VI/EN, tự chọn theo ngôn ngữ máy
+  syncLangEdit();
+  $('#langEdit').onclick = async e => {
+    const b = e.target.closest('button[data-lang]'); if (!b || b.dataset.lang === editLang) return;
+    editLang = b.dataset.lang; try { localStorage.setItem('adminLang', editLang); } catch {}
+    syncLangEdit(); const y = scrollY; await go(current); scrollTo(0, y);
+  };
   $('#nav').innerHTML = PAGES.map(p => `<button data-id="${p.id}">${p.title}</button>`).join('');
   $('#nav').onclick = e => { if (e.target.dataset.id) go(e.target.dataset.id); };
   $('#saveBtn').onclick = save;

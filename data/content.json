@@ -5,17 +5,26 @@
     "brideInitial": "T",
     "groomInitial": "V",
     "brideParents": "Ông Phạm Văn Hạo và Bà Hứa Thị Ngọc Trinh",
-    "groomParents": "Ông Huỳnh Thanh Vân và Bà Châu Kim Thủy"
+    "groomParents": "Ông Huỳnh Thanh Vân và Bà Châu Kim Thủy",
+    "groom_en": "Thanh Viet",
+    "bride_en": "Van Thy",
+    "brideParents_en": "Mr. Pham Van Hao & Mrs. Hua Thi Ngoc Trinh",
+    "groomParents_en": "Mr. Huynh Thanh Van & Mrs. Chau Kim Thuy"
   },
   "event": {
     "datetime": "2027-01-09T18:00",
     "dateText": "09 . 01 . 2027",
-    "lunarText": "Nhằm ngày 02 tháng 12 năm Bính Ngọ",
+    "lunarText": "Nhằm Ngày 02 Tháng 12 Năm Bính Ngọ",
     "venueName": "Sảnh Nora 2 - White Palace",
-    "venueAddress": "59 Võ Văn Kiệt, An Lạc, Hồ Chí Minh",
+    "venueAddress": "59 Võ Văn Kiệt, An Lạc, HCM",
     "mapUrl": "https://maps.app.goo.gl/Gt9agHpQNwgCam958",
     "contactEmail": "huynhthanhviet@outlook.com",
-    "contactPhone": "0978203708"
+    "contactPhone": "0978203708",
+    "dateText_en": "Jan 09, 2027",
+    "dateLabel_en": "",
+    "venueAddress_en": "59 Vo Van Kiet, An Lac, HCM",
+    "venueName_en": "Nora 2 Hall - White Palace",
+    "dateLabel": ""
   },
   "images": {
     "hero": "/uploads/1796462818800-d37d8d26.jpg",
@@ -34,7 +43,7 @@
     "frameMain": "/img/frames/frame-main.webp",
     "frameOval": "/uploads/1796437622528-8c167b8a.png",
     "framePortrait": "/uploads/1796437877130-c0147da5.png",
-    "storyPhoto": "/uploads/1796460522185-9df4297a.jpg",
+    "storyPhoto": "/uploads/1796740522727-37a8a607.jpg",
     "binder": "/uploads/story-binder.png",
     "envBack": "/uploads/1796465219220-03586a13.png",
     "envFront": "/uploads/1796465222318-01d09476.png"
@@ -159,7 +168,8 @@
     "giftTitle": "",
     "gift": "Có bạn bên cạnh là món quà lớn nhất.\nCảm ơn bạn vì mọi yêu thương!",
     "brideBank": "",
-    "groomBank": ""
+    "groomBank": "",
+    "gift_en": "m"
   },
   "gallery": {
     "title": "",
@@ -210,8 +220,12 @@
     "theme": true,
     "wishes": true
   },
-  "_rev": 22,
+  "_rev": 33,
   "wishes": {
     "label": ""
+  },
+  "lang": {
+    "switcher": true,
+    "auto": true
   }
 }
