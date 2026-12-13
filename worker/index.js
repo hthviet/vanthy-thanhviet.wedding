@@ -19,6 +19,18 @@ const json = (body, status = 200, headers = {}) =>
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const randHex = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const safeEq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const CODE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const CODE_RE = /^[A-Za-z0-9]{5}$/;
+// mã khách mời: 5 ký tự ngẫu nhiên trong 62 ký tự, không trùng
+function newCode(taken) {
+  for (;;) {
+    let s = '';
+    while (s.length < 5) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 248) s += CODE_CHARS[b % 62]; }
+    if (!taken.has(s)) { taken.add(s); return s; }
+  }
+}
+const cleanName = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+const cleanSide = v => (['bride', 'groom'].includes(v) ? v : '');
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 async function pbkdf2(pw, salt, iter = PBKDF2_ITER) {
@@ -66,6 +78,13 @@ async function api(req, env, url) {
       Math.max(0, Math.min(20, parseInt(b.guests, 10) || 0)), ['bride', 'groom'].includes(b.side) ? b.side : '',
       Math.max(0, Math.min(20, parseInt(b.veg, 10) || 0)), b.pub ? 1 : 0, String(b.message || '').trim().slice(0, 1000), new Date().toISOString()).run();
     return json({ ok: true });
+  }
+
+  // tên khách theo mã trong link (/?t=Ab3xZ) — chỉ trả về tên, không lộ danh sách
+  if (p === '/api/guest' && m === 'GET') {
+    const t = url.searchParams.get('t') || '';
+    const g = CODE_RE.test(t) && await env.DB.prepare('SELECT name FROM guests WHERE code = ?').bind(t).first();
+    return g ? json({ name: g.name }) : json({ error: 'Không tìm thấy' }, 404);
   }
 
   if (p === '/api/login' && m === 'POST') {
@@ -153,6 +172,32 @@ async function api(req, env, url) {
     }
     if (sub.startsWith('rsvp/') && m === 'DELETE') {
       await env.DB.prepare('DELETE FROM rsvp WHERE id = ?').bind(sub.slice(5)).run();
+      return json({ ok: true });
+    }
+    // --- khách mời ---
+    if (sub === 'guests' && m === 'GET') {
+      const r = await env.DB.prepare('SELECT code, name, side, created_at AS createdAt FROM guests ORDER BY created_at, rowid').all();
+      return json(r.results);
+    }
+    if (sub === 'guests' && m === 'POST') { // thêm nhiều khách: { names: [...], side }
+      const b = await readJson(req);
+      const names = (Array.isArray(b.names) ? b.names : []).map(cleanName).filter(Boolean).slice(0, 2000);
+      if (!names.length) return json({ error: 'Chưa nhập tên khách nào' }, 400);
+      const taken = new Set((await env.DB.prepare('SELECT code FROM guests').all()).results.map(r => r.code));
+      const now = new Date().toISOString(), side = cleanSide(b.side);
+      const added = names.map(name => ({ code: newCode(taken), name, side, createdAt: now }));
+      const st = env.DB.prepare('INSERT INTO guests (code, name, side, created_at) VALUES (?, ?, ?, ?)');
+      for (let i = 0; i < added.length; i += 100) await env.DB.batch(added.slice(i, i + 100).map(g => st.bind(g.code, g.name, g.side, g.createdAt)));
+      return json({ ok: true, added });
+    }
+    if (sub.startsWith('guests/') && m === 'PUT') {
+      const b = await readJson(req), name = cleanName(b.name);
+      if (!name) return json({ error: 'Tên không được để trống' }, 400);
+      await env.DB.prepare('UPDATE guests SET name = ?, side = ? WHERE code = ?').bind(name, cleanSide(b.side), sub.slice(7)).run();
+      return json({ ok: true });
+    }
+    if (sub.startsWith('guests/') && m === 'DELETE') {
+      await env.DB.prepare('DELETE FROM guests WHERE code = ?').bind(sub.slice(7)).run();
       return json({ ok: true });
     }
     if (sub === 'password' && m === 'POST') {

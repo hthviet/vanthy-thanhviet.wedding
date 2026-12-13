@@ -118,7 +118,7 @@ const PAGES = [
     { title: 'Màn hình mở thiệp', hint: 'Khách bấm nút để mở thiệp — đây cũng là lúc nhạc nền bắt đầu phát (trình duyệt chỉ cho phát nhạc sau một cú chạm).',
       fields: [['opener.enabled', 'Hiện màn hình mở thiệp', 'checkbox'], ['opener.eyebrow', 'Dòng chữ nhỏ trên tên'], ['opener.button', 'Chữ trên nút']] },
     { title: 'Đầu trang', fields: [['hero.tagline', 'Dòng chữ nhỏ trên tên'], ['hero.greeting', 'Lời mời ở cuối ảnh bìa, trước tên khách (mặc định: Trân trọng kính mời)']],
-      hint: 'Gửi mỗi khách 1 link riêng có tên họ, thiệp sẽ hiện “Trân trọng kính mời” + tên. Ví dụ: …/?khach=Anh Nam và Chị Lan (thêm &lang=en cho bản tiếng Anh).' },
+      hint: 'Tạo link riêng cho từng khách ở trang “Link khách mời” (dạng …/?t=Ab3xZ) — thiệp sẽ hiện câu này + tên khách. Thêm &lang=en vào cuối link để mở bản tiếng Anh.' },
     { title: 'Lời chào', fields: [['welcome.title', 'Tiêu đề', 'textarea-sm'], ['welcome.text', 'Nội dung', 'textarea'], ['welcome.signoff', 'Dòng ký tên']] },
     { title: 'Chuyện tình yêu', fields: [['story.label', 'Nhãn nhỏ'], ['story.title', 'Tiêu đề', 'textarea-sm'], ['story.text', 'Nội dung', 'textarea'], ['story.collageText', 'Chữ viết tay trên ảnh khung tranh']] },
     { title: 'Chân trang', fields: [['footer.text', 'Lời cảm ơn', 'textarea']] },
@@ -151,6 +151,7 @@ const PAGES = [
   { id: 'theme', title: 'Màu chủ đạo', groups: [
     { title: 'Bảng màu thiệp', hint: 'Đổi màu để phù hợp với chủ đề đám cưới.', fields: [['theme.cream', 'Nền kem', 'color'], ['theme.sage', 'Xanh rêu (chữ chính)', 'color'], ['theme.olive', 'Ô-liu đậm', 'color'], ['theme.brown', 'Nâu đậm', 'color']] },
   ] },
+  { id: 'invites', title: 'Link khách mời', render: renderInvites, noSave: true },
   { id: 'guests', title: 'Khách xác nhận', render: renderGuests, noSave: true },
   { id: 'account', title: 'Tài khoản', render: renderAccount, noSave: true },
 ];
@@ -450,6 +451,110 @@ async function renderGuests() {
     await api('/api/admin/rsvp/' + id, { method: 'DELETE' }); renderGuests();
   };
   addShowBox('guests');
+}
+
+// ---------- trang Link khách mời: mỗi khách 1 mã 5 ký tự → link /?t=MÃ ----------
+const inv = { list: [], q: '', side: 'all', page: 1, size: 20 };
+const SIDE_NAME = { bride: 'Nhà gái', groom: 'Nhà trai', '': '—' };
+const inviteUrl = code => `${location.origin}/?t=${code}`;
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); }
+  catch { const a = Object.assign(document.createElement('textarea'), { value: t }); document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+}
+async function renderInvites() {
+  $('#page').innerHTML = '<p>Đang tải…</p>';
+  inv.list = await api('/api/admin/guests');
+  $('#page').innerHTML = `
+    <section class="card">
+      <h3>Thêm khách mời</h3>
+      <p class="hint">Mỗi dòng 1 khách (vd. <i>Anh Nam và Chị Lan</i>). Mỗi khách được tạo 1 mã ngẫu nhiên 5 ký tự (chữ hoa, chữ thường, số) và 1 link riêng — mở link, thiệp hiện “Trân trọng kính mời” + tên khách.</p>
+      <div class="field"><textarea id="ivNames" rows="4" placeholder="Anh Nguyễn Văn Nam và Gia đình&#10;Chị Trần Thị Lan&#10;…"></textarea></div>
+      <div class="iv-add"><select id="ivSide"><option value="">Khách của: —</option><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option></select>
+        <button class="btn primary" id="ivAdd">＋ Tạo link</button></div>
+    </section>
+    <div class="iv-tools">
+      <input type="search" id="ivQ" placeholder="Tìm theo tên hoặc mã…" value="${esc(inv.q)}">
+      <select id="ivFSide"><option value="all">Tất cả</option><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option><option value="">Chưa chọn</option></select>
+      <select id="ivSize">${[10, 20, 50, 100].map(n => `<option value="${n}" ${n === inv.size ? 'selected' : ''}>${n} / trang</option>`).join('')}</select>
+      <span class="iv-count" id="ivCount"></span>
+      <button class="btn" id="ivCsv">⤓ Xuất CSV</button>
+    </div>
+    <div style="overflow:auto"><table class="iv-table"><thead><tr><th>#</th><th>Tên khách mời</th><th>Khách của</th><th>Mã</th><th>Link</th><th></th></tr></thead><tbody id="ivBody"></tbody></table></div>
+    <div class="iv-pager" id="ivPager"></div>`;
+  $('#ivFSide').value = inv.side;
+  const filtered = () => {
+    const q = inv.q.trim().toLowerCase();
+    const fold = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+    const fq = fold(q);
+    return inv.list.filter(g => (inv.side === 'all' || (g.side || '') === inv.side) && (!q || fold(g.name).includes(fq) || g.code.toLowerCase().includes(q)));
+  };
+  const draw = () => {
+    const rows = filtered(), pages = Math.max(1, Math.ceil(rows.length / inv.size));
+    inv.page = Math.min(Math.max(1, inv.page), pages);
+    const start = (inv.page - 1) * inv.size;
+    $('#ivCount').textContent = `${rows.length} / ${inv.list.length} khách`;
+    $('#ivBody').innerHTML = rows.slice(start, start + inv.size).map((g, i) => `<tr data-code="${g.code}">
+      <td class="muted">${start + i + 1}</td><td><b>${esc(g.name)}</b></td><td>${SIDE_NAME[g.side || '']}</td>
+      <td><code>${g.code}</code></td><td><a href="${esc(inviteUrl(g.code))}" target="_blank" rel="noopener" class="iv-url">${esc(inviteUrl(g.code))}</a></td>
+      <td class="iv-act"><button class="btn sm" data-act="copy">⧉ Sao chép</button> <button class="btn sm" data-act="edit">Sửa</button> <button class="btn sm danger" data-act="del">Xoá</button></td></tr>`).join('')
+      || `<tr><td colspan="6" style="text-align:center;color:#999;padding:30px">${inv.list.length ? 'Không có khách nào khớp bộ lọc' : 'Chưa có khách mời nào — thêm ở ô phía trên'}</td></tr>`;
+    // phân trang: đầu, trước, các số quanh trang hiện tại, sau, cuối
+    const nums = [...new Set([1, inv.page - 2, inv.page - 1, inv.page, inv.page + 1, inv.page + 2, pages])].filter(n => n >= 1 && n <= pages).sort((a, b) => a - b);
+    let html = `<button class="btn sm" data-pg="${inv.page - 1}" ${inv.page === 1 ? 'disabled' : ''}>‹</button>`, prev = 0;
+    nums.forEach(n => { if (n - prev > 1) html += '<span class="iv-gap">…</span>'; html += `<button class="btn sm ${n === inv.page ? 'on' : ''}" data-pg="${n}">${n}</button>`; prev = n; });
+    html += `<button class="btn sm" data-pg="${inv.page + 1}" ${inv.page === pages ? 'disabled' : ''}>›</button>`;
+    $('#ivPager').innerHTML = pages > 1 ? html : '';
+  };
+  draw();
+  $('#ivQ').oninput = e => { inv.q = e.target.value; inv.page = 1; draw(); };
+  $('#ivFSide').onchange = e => { inv.side = e.target.value; inv.page = 1; draw(); };
+  $('#ivSize').onchange = e => { inv.size = +e.target.value; inv.page = 1; draw(); };
+  $('#ivPager').onclick = e => { const b = e.target.closest('[data-pg]'); if (b && !b.disabled) { inv.page = +b.dataset.pg; draw(); } };
+  $('#ivAdd').onclick = async () => {
+    const names = $('#ivNames').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (!names.length) return toast('Nhập ít nhất 1 tên khách', true);
+    $('#ivAdd').disabled = true;
+    try {
+      const r = await api('/api/admin/guests', { method: 'POST', body: JSON.stringify({ names, side: $('#ivSide').value }) });
+      inv.list.push(...r.added); $('#ivNames').value = '';
+      inv.q = ''; inv.side = 'all'; $('#ivQ').value = ''; $('#ivFSide').value = 'all';
+      inv.page = Math.ceil(inv.list.length / inv.size); draw();
+      toast(`Đã tạo ${r.added.length} link khách mời`);
+    } catch (err) { toast(err.message, true); }
+    $('#ivAdd').disabled = false;
+  };
+  $('#ivBody').onclick = async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const code = b.closest('tr').dataset.code, g = inv.list.find(x => x.code === code);
+    if (b.dataset.act === 'copy') { await copyText(inviteUrl(code)); toast('Đã sao chép link của ' + g.name); return; }
+    if (b.dataset.act === 'del') {
+      if (!confirm(`Xoá khách “${g.name}”? Link ${inviteUrl(code)} sẽ không còn hiện tên.`)) return;
+      try { await api('/api/admin/guests/' + code, { method: 'DELETE' }); inv.list = inv.list.filter(x => x.code !== code); draw(); toast('Đã xoá'); }
+      catch (err) { toast(err.message, true); }
+      return;
+    }
+    // sửa ngay trong dòng
+    const tr = b.closest('tr');
+    tr.children[1].innerHTML = `<input class="iv-edit" value="${esc(g.name)}">`;
+    tr.children[2].innerHTML = `<select class="iv-edit-side"><option value="">—</option><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option></select>`;
+    tr.querySelector('.iv-edit-side').value = g.side || '';
+    tr.lastElementChild.innerHTML = '<button class="btn sm primary" data-act2="save">Lưu</button> <button class="btn sm" data-act2="cancel">Huỷ</button>';
+    const inp = tr.querySelector('.iv-edit'); inp.focus(); inp.select();
+    const doSave = async () => {
+      const name = inp.value.trim(), side = tr.querySelector('.iv-edit-side').value;
+      if (!name) return toast('Tên không được để trống', true);
+      try { await api('/api/admin/guests/' + code, { method: 'PUT', body: JSON.stringify({ name, side }) }); Object.assign(g, { name, side }); draw(); toast('Đã lưu'); }
+      catch (err) { toast(err.message, true); }
+    };
+    inp.onkeydown = ev => { if (ev.key === 'Enter') doSave(); if (ev.key === 'Escape') draw(); };
+    tr.lastElementChild.onclick = ev => { ev.stopPropagation(); const a = ev.target.dataset.act2; if (a === 'save') doSave(); if (a === 'cancel') draw(); };
+  };
+  $('#ivCsv').onclick = () => {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [['Tên khách mời', 'Khách của', 'Mã', 'Link'], ...filtered().map(g => [g.name, SIDE_NAME[g.side || ''], g.code, inviteUrl(g.code)])];
+    const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'link-khach-moi.csv'; a.click();
+  };
 }
 
 // ---------- trang Tài khoản ----------

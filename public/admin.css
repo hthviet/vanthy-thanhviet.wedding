@@ -137,3 +137,20 @@ th{background:#faf8f2;font-size:11px;text-transform:uppercase;letter-spacing:.06
 .field.shared input,.field.shared textarea,.field.shared select{opacity:.6}
 .src-text{font-size:12px;color:var(--muted);line-height:1.5;padding:6px 10px;border-left:2px solid #d5dcc4;background:#fafaf6;white-space:pre-line;max-height:7.5em;overflow:auto}
 .src-text b{font-size:10px;letter-spacing:.08em;color:#8a8a80;margin-right:4px}
+
+/* Link khách mời */
+.iv-add{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.iv-add select,.iv-tools select,.iv-tools input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+.iv-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:22px 0 12px}
+.iv-tools input{flex:1;min-width:200px}
+.iv-count{color:var(--muted);font-size:13px;margin-left:auto}
+.iv-table td{vertical-align:middle}
+.iv-table td.muted{color:var(--muted);width:44px}
+.iv-table code{font-size:13px;background:#f3f1ea;padding:2px 6px;border-radius:4px;letter-spacing:.04em}
+.iv-url{font-size:12px;color:var(--sage);word-break:break-all}
+.iv-act{white-space:nowrap;text-align:right}
+.iv-edit{width:100%;padding:6px 8px;border:1px solid var(--sage);border-radius:6px;font:inherit}
+.iv-edit-side{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.iv-pager{display:flex;gap:6px;justify-content:center;align-items:center;margin:16px 0}
+.iv-pager .btn.on{background:var(--sage);border-color:var(--sage);color:#fff}
+.iv-gap{color:var(--muted);padding:0 4px}

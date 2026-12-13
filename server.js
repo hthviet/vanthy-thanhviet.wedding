@@ -13,6 +13,7 @@ const CONTENT_FILE = path.join(DATA, 'content.json');
 const DEFAULT_CONTENT_FILE = path.join(DATA, 'content.default.json');
 const RSVP_FILE = path.join(DATA, 'rsvp.json');
 const CONFIG_FILE = path.join(DATA, 'config.json');
+const GUESTS_FILE = path.join(DATA, 'guests.json'); // khách mời + mã link /?t=
 const PORT = process.env.PORT || 3000;
 const MAX_BODY = 110 * 1024 * 1024; // đủ cho video ~80MB (mã hoá base64)
 
@@ -40,6 +41,19 @@ if (!config) {
 }
 if (!fs.existsSync(CONTENT_FILE)) fs.copyFileSync(DEFAULT_CONTENT_FILE, CONTENT_FILE);
 if (!fs.existsSync(RSVP_FILE)) writeJSON(RSVP_FILE, []);
+
+// mã khách mời: 5 ký tự ngẫu nhiên trong 62 ký tự (A-Z a-z 0-9), không trùng
+const CODE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const CODE_RE = /^[A-Za-z0-9]{5}$/;
+function newCode(taken) {
+  for (;;) {
+    let s = '';
+    while (s.length < 5) { const b = crypto.randomBytes(1)[0]; if (b < 248) s += CODE_CHARS[b % 62]; }
+    if (!taken.has(s)) { taken.add(s); return s; }
+  }
+}
+const cleanName = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+const cleanSide = v => (['bride', 'groom'].includes(v) ? v : '');
 
 const sessions = new Map(); // token -> hạn dùng
 const SESSION_MS = 7 * 24 * 3600 * 1000;
@@ -174,6 +188,13 @@ async function handle(req, res) {
     return send(res, 200, { ok: true });
   }
 
+  // tên khách theo mã trong link (/?t=Ab3xZ) — chỉ trả về tên, không lộ danh sách
+  if (p === '/api/guest' && m === 'GET') {
+    const t = url.searchParams.get('t') || '';
+    const g = CODE_RE.test(t) && readJSON(GUESTS_FILE, []).find(x => x.code === t);
+    return g ? send(res, 200, { name: g.name }) : send(res, 404, { error: 'Không tìm thấy' });
+  }
+
   if (p === '/api/login' && m === 'POST') {
     const b = await readBody(req);
     const ok = crypto.timingSafeEqual(Buffer.from(hashPw(b.password || '', config.salt), 'hex'), Buffer.from(config.hash, 'hex'));
@@ -245,6 +266,28 @@ async function handle(req, res) {
     if (sub.startsWith('rsvp/') && m === 'DELETE') {
       const id = sub.slice(5);
       writeJSON(RSVP_FILE, readJSON(RSVP_FILE, []).filter(r => r.id !== id));
+      return send(res, 200, { ok: true });
+    }
+    // --- khách mời ---
+    if (sub === 'guests' && m === 'GET') return send(res, 200, readJSON(GUESTS_FILE, []));
+    if (sub === 'guests' && m === 'POST') { // thêm nhiều khách: { names: [...], side }
+      const b = await readBody(req);
+      const names = (Array.isArray(b.names) ? b.names : []).map(cleanName).filter(Boolean).slice(0, 2000);
+      if (!names.length) return send(res, 400, { error: 'Chưa nhập tên khách nào' });
+      const list = readJSON(GUESTS_FILE, []), taken = new Set(list.map(g => g.code)), now = new Date().toISOString();
+      const added = names.map(name => ({ code: newCode(taken), name, side: cleanSide(b.side), createdAt: now }));
+      writeJSON(GUESTS_FILE, [...list, ...added]);
+      return send(res, 200, { ok: true, added });
+    }
+    if (sub.startsWith('guests/') && m === 'PUT') {
+      const code = sub.slice(7), b = await readBody(req), name = cleanName(b.name);
+      if (!name) return send(res, 400, { error: 'Tên không được để trống' });
+      writeJSON(GUESTS_FILE, readJSON(GUESTS_FILE, []).map(g => (g.code === code ? { ...g, name, side: cleanSide(b.side) } : g)));
+      return send(res, 200, { ok: true });
+    }
+    if (sub.startsWith('guests/') && m === 'DELETE') {
+      const code = sub.slice(7);
+      writeJSON(GUESTS_FILE, readJSON(GUESTS_FILE, []).filter(g => g.code !== code));
       return send(res, 200, { ok: true });
     }
     if (sub === 'password' && m === 'POST') {

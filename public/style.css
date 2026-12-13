@@ -3073,3 +3073,87 @@ textarea {
 .hero:has(+ .venue:not([hidden])) .hero-meta[hidden] {
   display: none
 }
+
+/* lời mời đích danh: dòng riêng ở đáy ảnh bìa, dưới dải ngày | địa điểm — "TRÂN TRỌNG KÍNH MỜI  Tên khách" */
+#heroGuest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7%;
+  z-index: 2;
+  margin: 0 auto;
+  padding: 0 16px;
+  max-width: 100%;
+  width: fit-content;
+  white-space: nowrap;
+  text-align: center;
+  font-family: var(--sans);
+  font-weight: 500;
+  font-size: clamp(11px, 1vw, 14px);
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--cream-2);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .6);
+  opacity: 0;
+  transition: opacity 1.2s .9s
+}
+
+#heroGuest[hidden] {
+  display: none
+}
+
+body.ready:not(.gated) #heroGuest {
+  opacity: 1
+}
+
+#heroGuest .hg-name {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.5em;
+  letter-spacing: .02em;
+  text-transform: none;
+  margin-left: .5em
+}
+
+#heroGuest .hg-name:empty {
+  display: none
+}
+
+/* hero thu gọn: cao 30% để đủ chỗ cho huy hiệu, tên, dải ngày | địa điểm và lời mời */
+.hero:has(+ .venue:not([hidden])) {
+  --hh: 30svh;
+  min-height: 210px
+}
+
+.hero:has(+ .venue:not([hidden])) + .venue {
+  min-height: calc(100svh - max(30svh, 210px))
+}
+
+.hero:has(+ .venue:not([hidden])):has(#heroGuest:not([hidden])) .hero-center {
+  padding-bottom: calc(max(210px, var(--hh)) * .16)
+}
+
+.hero:has(+ .venue:not([hidden])) .hero-meta {
+  margin-top: max(6px, calc(var(--hh) * .03))
+}
+
+.hero:has(+ .venue:not([hidden])) #heroGuest {
+  bottom: 6%;
+  font-size: clamp(9.5px, min(1vw, 1.5svh), 13px)
+}
+
+/* hero thu gọn: huy hiệu nhỏ hơn, tên bắt đầu dưới huy hiệu */
+.hero:has(+ .venue:not([hidden])) .hero-badge {
+  top: 5%;
+  width: max(38px, calc(var(--hh) * .16));
+  height: max(50px, calc(var(--hh) * .21))
+}
+
+.hero:has(+ .venue:not([hidden])) .hero-center {
+  padding-top: max(58px, calc(var(--hh) * .27))
+}
+
+.hero:has(+ .venue:not([hidden])) .hero-names {
+  font-size: clamp(36px, min(9vw, calc(var(--hh) * .22)), 92px)
+}

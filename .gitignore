@@ -1,6 +1,7 @@
 node_modules/
 # dữ liệu riêng tư: danh sách khách và mật khẩu quản trị — không đưa lên GitHub
 data/rsvp.json
+data/guests.json
 data/config.json
 dist/
 build/

@@ -93,11 +93,10 @@ function renderTexts(c) {
     });
     if (el.textContent.trim()) el.replaceChildren(frag);
   });
-  // tên khách mời lấy từ link: ?khach=… (hoặc ?ten= / ?guest= / ?to=); chỉ hiện dạng chữ, tối đa 60 ký tự
-  const qs = new URLSearchParams(location.search);
-  const guest = (['khach', 'ten', 'guest', 'to'].map(k => qs.get(k)).find(v => v && v.trim()) || '').replace(/[+_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  // tên khách mời: link /?t=MÃ (5 ký tự) → tên tra từ danh sách khách mời trong Quản trị
+  const guest = GUEST;
   const hg = $('#heroGuest');
-  if (hg) { $('#guestName').textContent = guest; hg.classList.toggle('has-name', !!guest); hg.hidden = !guest && !hg.querySelector('.hg-lead').textContent.trim(); }
+  if (hg) { const nm = $('#guestName'), lead = hg.querySelector('[data-text="hero.greeting"]'); if (nm) nm.textContent = guest; hg.classList.toggle('has-name', !!guest); hg.hidden = !guest && !lead?.textContent.trim(); }
   // thông tin lễ cưới: bảng bố mẹ hai nhà (tách "Ông … và Bà …" thành 2 dòng) + ngày giờ lấy từ event.datetime
   const split = p => String(tr(c, p) ?? '').split(/\s+(?:và|&|and)\s+/i).map(x => x.trim()).filter(Boolean);
   const bp = split('couple.brideParents'), gp = split('couple.groomParents');
@@ -146,8 +145,13 @@ function setupLangSwitch(c) {
   });
 }
 
+let GUEST = '';
 async function init() {
+  const code = new URLSearchParams(location.search).get('t') || '';
+  const guestP = /^[A-Za-z0-9]{5}$/.test(code)
+    ? fetch('/api/guest?t=' + code, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null) : null;
   const c = await fetch('/api/content', { cache: 'no-store' }).then(r => r.json());
+  GUEST = String((await guestP)?.name || '').trim().slice(0, 120);
   window.CONTENT = c;
 
   LANG = pickLang(c);
@@ -267,7 +271,7 @@ function setupFrames(frames) {
 
 // tên cô dâu & chú rể luôn nằm trên 1 dòng: thu nhỏ chữ khi màn hình hẹp (không phóng to quá cỡ gốc trong CSS)
 function setupFitNames() {
-  const els = $$('.hero-names, .hero-meta, .signature, .names, .opener-names, .parents p[data-text$="Parents"], .wishes [data-text^="wishes."], .footer-info .meta, .footer-info [data-text="footer.text"]');
+  const els = $$('.hero-names, .hero-meta, #heroGuest, .signature, .names, .opener-names, .parents p[data-text$="Parents"], .wishes [data-text^="wishes."], .footer-info .meta, .footer-info [data-text="footer.text"]');
   const fit = () => { els.forEach(fitOne); sameSize($$('.parents p[data-text$="Parents"]')); };
   // 2 bên Nhà gái / Nhà trai dùng chung cỡ chữ (lấy cỡ nhỏ hơn) để trông cân đối
   const sameSize = group => {
