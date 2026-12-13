@@ -23,6 +23,7 @@ const UI_VI = {
   sending: 'Đang gửi…', thanks: 'Cảm ơn bạn!', err: 'Có lỗi, vui lòng thử lại.',
   errName: 'Vui lòng nhập họ tên', errClosed: 'Thiệp hiện không nhận xác nhận tham dự',
   wishLabel: 'Lời chúc', wishTitle: 'Gửi đến cô dâu & chú rể', wishEmpty: 'Hãy là người đầu tiên gửi lời chúc đến hai bạn nhé!',
+  greet: 'Trân trọng kính mời', at: 'Vào lúc', month: m => `Tháng ${String(m).padStart(2, '0')}`, weekdays: ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'],
   openerEyebrow: 'Trân trọng kính mời', openerBtn: 'Mở thiệp', hintOpen: 'Chạm để mở lì xì', hintClose: 'Chạm lần nữa để đóng',
 };
 const UI_EN = {
@@ -31,6 +32,7 @@ const UI_EN = {
   sending: 'Sending…', thanks: 'Thank you!', err: 'Something went wrong, please try again.',
   errName: 'Please enter your name', errClosed: 'RSVP is now closed',
   wishLabel: 'Wishes', wishTitle: 'For the bride & groom', wishEmpty: 'Be the first to send your wishes to the couple!',
+  greet: 'Cordially inviting', at: 'At', month: m => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1], weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   openerEyebrow: 'You are cordially invited', openerBtn: 'Open invitation', hintOpen: 'Tap to open', hintClose: 'Tap again to close',
   // chữ trong index.html
   cdD: 'Days', cdH: 'Hours', cdM: 'Minutes', cdS: 'Seconds', map: 'View map ↗',
@@ -44,7 +46,7 @@ const UI_EN = {
 };
 const ui = (k, ...a) => { const v = (LANG === 'en' ? UI_EN : UI_VI)[k] ?? UI_VI[k]; return typeof v === 'function' ? v(...a) : v; };
 // vài ô có chữ mặc định: khi chưa dịch mà vẫn là chữ mặc định tiếng Việt thì dùng chữ mặc định tiếng Anh
-const DEFAULT_KEY = { 'wishes.label': 'wishLabel', 'wishes.title': 'wishTitle', 'opener.eyebrow': 'openerEyebrow', 'opener.button': 'openerBtn', 'rsvp.thanks': 'thanks' };
+const DEFAULT_KEY = { 'wishes.label': 'wishLabel', 'wishes.title': 'wishTitle', 'opener.eyebrow': 'openerEyebrow', 'opener.button': 'openerBtn', 'rsvp.thanks': 'thanks', 'hero.greeting': 'greet' };
 const txt = (c, p) => {
   const v = tr(c, p), k = DEFAULT_KEY[p];
   if (!k) return v;
@@ -91,6 +93,30 @@ function renderTexts(c) {
     });
     if (el.textContent.trim()) el.replaceChildren(frag);
   });
+  // tên khách mời lấy từ link: ?khach=… (hoặc ?ten= / ?guest= / ?to=); chỉ hiện dạng chữ, tối đa 60 ký tự
+  const qs = new URLSearchParams(location.search);
+  const guest = (['khach', 'ten', 'guest', 'to'].map(k => qs.get(k)).find(v => v && v.trim()) || '').replace(/[+_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const hg = $('#heroGuest');
+  if (hg) { $('#guestName').textContent = guest; hg.classList.toggle('has-name', !!guest); hg.hidden = !guest && !hg.querySelector('.hg-lead').textContent.trim(); }
+  // thông tin lễ cưới: bảng bố mẹ hai nhà (tách "Ông … và Bà …" thành 2 dòng) + ngày giờ lấy từ event.datetime
+  const split = p => String(tr(c, p) ?? '').split(/\s+(?:và|&|and)\s+/i).map(x => x.trim()).filter(Boolean);
+  const bp = split('couple.brideParents'), gp = split('couple.groomParents');
+  $('#ivParents')?.replaceChildren(...Array.from({ length: Math.max(bp.length, gp.length) }, (_, i) => {
+    const row = document.createElement('tr');
+    [bp[i], gp[i]].forEach(t => row.append(Object.assign(document.createElement('td'), { textContent: t || '' })));
+    return row;
+  }));
+  const dt = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(c.event?.datetime || '');
+  const ivDate = $('#ivDate'), ivTime = $('#ivTime');
+  if (ivDate) ivDate.hidden = !dt;
+  if (ivTime) ivTime.textContent = dt?.[4] ? `${ui('at')} ${dt[4]}:${dt[5]}` : '';
+  if (dt && ivDate) {
+    const d = new Date(+dt[1], dt[2] - 1, +dt[3]);
+    ivDate.querySelector('.iv-wd').textContent = ui('weekdays')[d.getDay()];
+    ivDate.querySelector('.iv-day').textContent = dt[3];
+    ivDate.querySelector('.iv-m').textContent = ui('month', +dt[2]);
+    ivDate.querySelector('.iv-y').textContent = dt[1];
+  }
   $('#openerEyebrow').textContent = txt(c, 'opener.eyebrow');
   $('#openerBtn').textContent = txt(c, 'opener.button');
   // nơi lưu trú
@@ -133,7 +159,6 @@ async function init() {
 
   // khối Ngày & Địa điểm: nhãn mặc định, khung chữ (ảnh "venue" hoặc khung vẽ sẵn), nền ngang (mặc định ảnh bìa)
   c.event ??= {}; c.event.dateLabel ||= 'Date'; c.event.venueLabel ||= 'Venue';
-  const pq = c.images?.venue; $('#plaqueImg').src = pq && !/ph-venue\.svg$/.test(pq) ? pq : '/img/plaque.svg';
   if (c.images && !c.images.venueBg) c.images.venueBg = c.images.hero;
   renderTexts(c);
   setupLangSwitch(c);
@@ -456,5 +481,61 @@ function setupParallax() {
   };
   addEventListener('scroll', () => requestAnimationFrame(run), { passive: true }); run();
 }
+
+// nền thẻ "Thông tin lễ cưới": tấm bảng vẽ bằng SVG giống khung cũ — cạnh trên/dưới vồng lên, 4 góc khoét lõm,
+// 2 cạnh bên phình nhẹ, hoa văn hoa lá chìm + vân giấy. Vẽ lại theo đúng kích thước thẻ nên không bị méo.
+function setupInviteBg() {
+  const card = $('.invite'), svg = $('#ivBg');
+  if (!card || !svg) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  // 1 ô hoa văn: bông hoa nhiều cánh, nụ, cành lá — tô sáng hơn nền một chút như vải gấm
+  const motif = `
+    <g fill="#fff" fill-opacity=".07" stroke="#eef0e8" stroke-opacity=".22" stroke-width=".8">
+      <g transform="translate(70 70)">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<ellipse rx="9" ry="22" cy="-20" transform="rotate(${i * 45})"/>`).join('')}<circle r="6" fill="none"/></g>
+      <path d="M70 92 C78 130 110 150 150 160" fill="none" stroke-width="1.6" stroke-opacity=".2"/>
+      <path d="M96 128 C112 110 138 112 150 122 C134 136 112 138 96 128Z"/>
+      <path d="M118 148 C120 170 104 188 88 194 C84 176 96 156 118 148Z"/>
+      <path d="M60 96 C44 118 20 122 6 116 C16 100 38 92 60 96Z"/>
+      <g transform="translate(165 40) rotate(25)"><ellipse rx="7" ry="14"/><ellipse rx="7" ry="14" transform="rotate(-35)"/><ellipse rx="7" ry="14" transform="rotate(35)"/></g>
+      <path d="M165 52 C168 70 160 88 150 100" fill="none" stroke-width="1.4" stroke-opacity=".18"/>
+      <g transform="translate(20 175)">${[0, 1, 2, 3, 4].map(i => `<ellipse rx="5" ry="11" cy="-10" transform="rotate(${i * 72})"/>`).join('')}</g>
+      <path d="M190 190 C200 172 222 168 236 176 C226 192 206 198 190 190Z"/>
+    </g>`;
+  svg.innerHTML = `<defs>
+      <pattern id="ivDamask" width="240" height="240" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">${motif}
+        <g transform="translate(120 120) scale(.8)">${motif}</g></pattern>
+      <filter id="ivPaper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/>
+        <feColorMatrix values="0 0 0 0 .35  0 0 0 0 .37  0 0 0 0 .3  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+      <radialGradient id="ivShade" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#5d6450" stop-opacity=".12"/></radialGradient>
+      <clipPath id="ivClip"><path/></clipPath>
+    </defs>
+    <path class="iv-shape" fill="#c6cabd"/>
+    <g clip-path="url(#ivClip)"><rect width="100%" height="100%" fill="url(#ivDamask)"/><rect width="100%" height="100%" fill="url(#ivShade)"/>
+      <rect width="100%" height="100%" fill="#000" filter="url(#ivPaper)"/></g>
+    <path class="iv-edge" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>`;
+  const draw = () => {
+    const w = card.offsetWidth, h = card.offsetHeight;
+    if (!w || !h) return;
+    const m = Math.min(w, h);
+    const r = Math.max(22, Math.min(m * .085, 64));   // bán kính góc khoét lõm
+    const a = Math.max(14, Math.min(h * .03, 34));    // độ vồng cạnh trên/dưới
+    const b = Math.max(6, Math.min(w * .022, 22));    // độ phình 2 cạnh bên
+    const d = `M${b + r} ${a} Q${w / 2} ${-a} ${w - b - r} ${a} A${r} ${r} 0 0 0 ${w - b} ${a + r}
+      Q${w + b} ${h / 2} ${w - b} ${h - a - r} A${r} ${r} 0 0 0 ${w - b - r} ${h - a}
+      Q${w / 2} ${h + a} ${b + r} ${h - a} A${r} ${r} 0 0 0 ${b} ${h - a - r}
+      Q${-b} ${h / 2} ${b} ${a + r} A${r} ${r} 0 0 0 ${b + r} ${a}Z`;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.querySelectorAll('.iv-shape, #ivClip path').forEach(p => p.setAttribute('d', d));
+    // viền sáng mảnh chạy bên trong mép
+    const k = 7, di = `M${b + r} ${a + k} Q${w / 2} ${-a + 2 * k} ${w - b - r} ${a + k} A${r - k} ${r - k} 0 0 0 ${w - b - k} ${a + r}
+      Q${w + b - 2 * k} ${h / 2} ${w - b - k} ${h - a - r} A${r - k} ${r - k} 0 0 0 ${w - b - r} ${h - a - k}
+      Q${w / 2} ${h + a - 2 * k} ${b + r} ${h - a - k} A${r - k} ${r - k} 0 0 0 ${b + k} ${h - a - r}
+      Q${-b + 2 * k} ${h / 2} ${b + k} ${a + r} A${r - k} ${r - k} 0 0 0 ${b + r} ${a + k}Z`;
+    svg.querySelector('.iv-edge').setAttribute('d', di);
+    card.style.setProperty('--iv-a', a + 'px'); card.style.setProperty('--iv-r', r + 'px');
+  };
+  new ResizeObserver(draw).observe(card); draw();
+}
+setupInviteBg();
 
 init().catch(err => { console.error(err); document.body.classList.add('ready'); });

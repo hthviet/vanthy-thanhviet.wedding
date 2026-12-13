@@ -9,7 +9,13 @@
     "groom_en": "Thanh Viet",
     "bride_en": "Van Thy",
     "brideParents_en": "Mr. Pham Van Hao & Mrs. Hua Thi Ngoc Trinh",
-    "groomParents_en": "Mr. Huynh Thanh Van & Mrs. Chau Kim Thuy"
+    "groomParents_en": "Mr. Huynh Thanh Van & Mrs. Chau Kim Thuy",
+    "brideParentsLabel": "Nhà gái",
+    "groomParentsLabel": "Nhà trai",
+    "brideFull": "Phạm Ngọc Vân Thy",
+    "brideRole": "Út nữ",
+    "groomFull": "Huỳnh Thanh Việt",
+    "groomRole": "Trưởng nam"
   },
   "event": {
     "datetime": "2027-01-09T18:00",
@@ -24,7 +30,9 @@
     "dateLabel_en": "",
     "venueAddress_en": "59 Vo Van Kiet, An Lac, HCM",
     "venueName_en": "Nora 2 Hall - White Palace",
-    "dateLabel": ""
+    "dateLabel": "",
+    "venueMain": "White Palace",
+    "venueHall": "Sảnh Nora 2"
   },
   "images": {
     "hero": "/uploads/1796462818800-d37d8d26.jpg",
@@ -165,7 +173,7 @@
       "#7a6f35",
       "#464f25"
     ],
-    "giftTitle": "",
+    "giftTitle": "Quà Mừng Cưới",
     "gift": "Có bạn bên cạnh là món quà lớn nhất.\nCảm ơn bạn vì mọi yêu thương!",
     "brideBank": "",
     "groomBank": "",
@@ -210,7 +218,7 @@
     "footerInfo": true,
     "ceremony": false,
     "travel": false,
-    "schedule": false,
+    "schedule": true,
     "rsvp": true,
     "rsvpHeroBtn": false,
     "rsvpWishBtn": true,
@@ -220,12 +228,19 @@
     "theme": true,
     "wishes": true
   },
-  "_rev": 33,
+  "_rev": 39,
   "wishes": {
     "label": ""
   },
   "lang": {
     "switcher": true,
     "auto": true
+  },
+  "invite": {
+    "title": "Thông tin lễ cưới",
+    "announce": "Trân trọng báo tin\nLễ cưới của con chúng tôi",
+    "invite": "Trân trọng kính mời\nQuý khách đến dự tiệc mừng chung vui\nCùng gia đình chúng tôi",
+    "closing": "Sự hiện diện của quý khách\nLà niềm vinh hạnh cho gia đình chúng tôi!",
+    "sign": ""
   }
 }

@@ -64,28 +64,52 @@
     <div class="hero-center">
       <h1 class="script hero-names names-split"><span data-text="couple.bride"></span><span
           class="amp">&amp;</span><span data-text="couple.groom"></span></h1>
-      <p class="hero-meta"><span data-text="event.dateText"></span><i>|</i><span data-text="event.venueName"></span></p>
+      <!-- lời mời đích danh trong dải mờ: "Trân trọng kính mời" + tên khách lấy từ link, vd. /?khach=Anh%20Nam -->
+      <p class="hero-meta" id="heroGuest"><span class="hg-lead" data-text="hero.greeting"></span><span class="hg-name" id="guestName"></span></p>
     </div>
-    <!-- nút RSVP hình oval ở đáy -->
-    <a href="#rsvp" class="hero-rsvp" data-section="rsvp rsvpHeroBtn" data-text="hero.buttonText"></a>
   </header>
 
-  <!-- DATE & VENUE -->
+  <!-- DATE & VENUE: thông tin lễ cưới (bảng bố mẹ hai nhà, báo tin, lời mời, địa điểm, ngày giờ) -->
   <section class="venue" data-section="venue">
     <div class="bg" data-img="venueBg"></div>
-    <div class="plaque reveal">
-      <img class="plaque-img" id="plaqueImg" alt="" draggable="false">
-      <div class="plaque-text">
-        <p class="pl-title" data-text="event.dateLabel"></p>
-        <p class="pl-amp">&amp;</p>
-        <p class="pl-title" data-text="event.venueLabel"></p>
-        <p class="pl-date" data-text="event.dateText"></p>
-        <p class="pl-small" data-text="event.lunarText"></p>
-        <h3 class="pl-venue" data-text="event.venueName"></h3>
-        <p class="pl-addr" data-text="event.venueAddress"></p>
-        <a class="pl-link" data-href="event.mapUrl" target="_blank" rel="noopener" data-i18n="map">Xem bản đồ ↗</a>
+    <div class="invite reveal">
+      <svg class="iv-bg" id="ivBg" aria-hidden="true"></svg>
+      <h2 class="iv-title" style="font-family:'Cormorant Garamond'; text-transform: capitalize; font-size: 2em;" data-text="invite.title"></h2>
+      <div class="iv-cols">
+      <div class="iv-a">
+      <table class="iv-parents">
+        <thead><tr><th data-text="couple.brideParentsLabel"></th><th data-text="couple.groomParentsLabel"></th></tr></thead>
+        <tbody id="ivParents"></tbody>
+      </table>
+      <p class="iv-caps" data-text="invite.announce"></p>
+      <div class="iv-couple">
+        <p class="iv-name" data-text="couple.brideFull"></p>
+        <p class="iv-role" data-text="couple.brideRole"></p>
+        <p class="iv-amp">&amp;</p>
+        <p class="iv-name" data-text="couple.groomFull"></p>
+        <p class="iv-role" data-text="couple.groomRole"></p>
       </div>
+      </div>
+      <div class="iv-b">
+      <p class="iv-caps" data-text="invite.invite"></p>
+      <p class="iv-venue" data-text="event.venueMain"></p>
+      <p class="iv-hall" data-text="event.venueHall"></p>
+      <p class="iv-addr"><span data-text="event.venueAddress"></span> <a class="iv-map" data-href="event.mapUrl" target="_blank" rel="noopener" data-i18n="map">Xem bản đồ ↗</a></p>
+      <p class="iv-time" id="ivTime"></p>
+      <div class="iv-date" id="ivDate"><span class="iv-wd"></span><b class="iv-day"></b><span class="iv-my"><span class="iv-m"></span><span class="iv-y"></span></span></div>
+      <p class="iv-lunar" data-text="event.lunarText"></p>
+      </div>
+      </div>
+      <hr class="iv-hr">
+      <p class="iv-caps" data-text="invite.closing"></p>
+      <p class="iv-sign" data-text="invite.sign"></p>
     </div>
+  </section>
+
+  <!-- SCHEDULE -->
+  <section class="cream center pad top-0" data-section="schedule">
+    <h2 class="serif-title reveal" data-text="schedule.title"></h2>
+    <div class="timeline" id="timeline"></div>
   </section>
 
   <!-- WELCOME -->
@@ -135,21 +159,6 @@
         <p class="eyebrow light reveal" data-text="story.label"></p>
         <h2 class="serif-title light reveal" data-text="story.title"></h2>
         <div class="prose light reveal" data-text="story.text"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- PARENTS -->
-  <section class="cream center pad" data-section="parents">
-    <div class="parents reveal">
-      <div class="pcard">
-        <p class="eyebrow small" data-text="couple.brideParentsLabel"></p>
-        <p data-text="couple.brideParents"></p>
-      </div>
-      <div class="amp script">&amp;</div>
-      <div class="pcard">
-        <p class="eyebrow small" data-text="couple.groomParentsLabel"></p>
-        <p data-text="couple.groomParents"></p>
       </div>
     </div>
   </section>
@@ -205,11 +214,7 @@
     <div class="stays reveal" id="stays"></div>
   </section>
 
-  <!-- SCHEDULE -->
-  <section class="cream center pad top-0" data-section="schedule">
-    <h2 class="serif-title reveal" data-text="schedule.title"></h2>
-    <div class="timeline" id="timeline"></div>
-  </section>
+  
 
   <!-- RSVP -->
   <section class="rsvp center" id="rsvp" data-section="rsvp">
