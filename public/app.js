@@ -35,7 +35,7 @@ const UI_EN = {
   greet: 'Cordially inviting', at: 'At', month: m => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1], weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   openerEyebrow: 'You are cordially invited', openerBtn: 'Open invitation', hintOpen: 'Tap to open', hintClose: 'Tap again to close',
   // chữ trong index.html
-  scrollMore: 'Scroll for more', qrDl: 'Download QR code',
+  qrDl: 'Download QR code',
   cdD: 'Days', cdH: 'Hours', cdM: 'Minutes', cdS: 'Seconds', map: 'View map ↗',
   fName: 'Full name *', fPhone: 'Phone number', fAttend: 'Attendance', fYes: 'Joyfully accept', fNo: 'Regretfully decline',
   fSideAria: 'Guest of', fSide: 'Guest of…', fBride: "Bride's family", fGroom: "Groom's family",
@@ -98,12 +98,21 @@ function renderTexts(c) {
   const guest = GUEST;
   const hg = $('#heroGuest');
   if (hg) { const nm = $('#guestName'), lead = hg.querySelector('[data-text="hero.greeting"]'); if (nm) nm.textContent = guest; hg.classList.toggle('has-name', !!guest); hg.hidden = !guest && !lead?.textContent.trim(); }
+  // bản sao trên trang mở thiệp (nằm trên nút "Mở thiệp"), ẩn/hiện giống dòng ở Hero
+  const og = $('#openerGuest');
+  if (og) { const nm = og.querySelector('.hg-name'), lead = og.querySelector('[data-text="hero.greeting"]'); if (nm) nm.textContent = guest; og.hidden = !guest && !lead?.textContent.trim(); }
   // thông tin lễ cưới: bảng bố mẹ hai nhà (tách "Ông … và Bà …" thành 2 dòng) + ngày giờ lấy từ event.datetime
   const split = p => String(tr(c, p) ?? '').split(/\s+(?:và|&|and)\s+/i).map(x => x.trim()).filter(Boolean);
   const bp = split('couple.brideParents'), gp = split('couple.groomParents');
   $('#ivParents')?.replaceChildren(...Array.from({ length: Math.max(bp.length, gp.length) }, (_, i) => {
     const row = document.createElement('tr');
-    [bp[i], gp[i]].forEach(t => row.append(Object.assign(document.createElement('td'), { textContent: t || '' })));
+    // tách danh xưng (Ông / Bà / Mr. / Mrs.…) khỏi tên để làm nổi tên cha mẹ
+    [bp[i], gp[i]].forEach(t => {
+      const td = document.createElement('td'), m = /^((?:Ông|Bà|Cụ|Mr|Mrs|Ms|Miss|Dr)\.?)\s+(.+)$/i.exec((t || '').trim());
+      if (m) td.append(Object.assign(document.createElement('span'), { className: 'iv-hon', textContent: m[1] + ' ' }), Object.assign(document.createElement('span'), { className: 'iv-pn', textContent: m[2] }));
+      else td.append(Object.assign(document.createElement('span'), { className: 'iv-pn', textContent: t || '' }));
+      row.append(td);
+    });
     return row;
   }));
   const dt = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(c.event?.datetime || '');
@@ -217,6 +226,7 @@ async function init() {
       const open = w.classList.toggle('open');
       // hiệu ứng đóng chạy 1 lần rồi gỡ lớp, để lần mở/hover sau không bị giữ trạng thái cũ
       w.classList.toggle('closing', !open);
+      if (!open) w.classList.remove('dl-in');
       btn.setAttribute('aria-expanded', open);
       if (useHint) hint.textContent = ui(open ? 'hintClose' : 'hintOpen');
     });
@@ -227,6 +237,15 @@ async function init() {
       const ext = (/\.(png|jpe?g|webp|gif|svg)(?:$|\?)/i.exec(qr)?.[1] || 'png').toLowerCase();
       const fname = 'QR-mung-cuoi.' + ext;
       dl.href = qr; dl.download = fname; dl.hidden = false;
+      // đặt nút ngay dưới mép thiệp QR sau khi thiệp bật ra xong (và khi đổi kích thước màn hình)
+      const card = $('.lx-card', w);
+      const place = () => {
+        if (!w.classList.contains('open')) return;
+        dl.style.top = Math.round(card.getBoundingClientRect().bottom - w.getBoundingClientRect().top + 10) + 'px';
+        w.classList.add('dl-in');
+      };
+      w.addEventListener('animationend', e => { if (e.animationName === 'lxOutEnv' || e.animationName === 'lxOut') place(); });
+      addEventListener('resize', place);
       // tải dạng blob để luôn lưu thành tệp (kể cả ảnh từ KV); lỗi thì để trình duyệt mở ảnh như link thường
       dl.addEventListener('click', async e => {
         e.preventDefault();
@@ -239,27 +258,10 @@ async function init() {
     }
   });
   if (show('wishes')) setupWishes(c);
-  setupScrollHint();
   setupReveal();
   setupParallax();
 
   requestAnimationFrame(() => document.body.classList.add('ready'));
-}
-
-// gợi ý cuộn: hiện sau khi mở thiệp 1,5s nếu khách vẫn ở đầu trang; cuộn xuống thì ẩn, quay lại đầu trang thì hiện lại
-function setupScrollHint() {
-  const el = $('#scrollHint');
-  if (!el) return;
-  let ready = false;
-  const upd = () => el.classList.toggle('show', ready && !document.body.classList.contains('gated') && scrollY < 60 && document.documentElement.scrollHeight > innerHeight * 1.3);
-  addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd);
-  new MutationObserver(upd).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  setTimeout(() => { ready = true; upd(); }, 1500);
-  el.addEventListener('click', () => {
-    // xuống phần đầu tiên nằm dưới màn hình đầu (sau Hero + Ngày & Địa điểm)
-    const next = [...document.querySelectorAll('section[data-section]')].find(s => !s.hidden && s.offsetHeight && s.getBoundingClientRect().top > innerHeight * .6);
-    scrollTo({ top: next ? next.getBoundingClientRect().top + scrollY : innerHeight * .9, behavior: 'smooth' });
-  });
 }
 
 function setupCountdown(dt) {

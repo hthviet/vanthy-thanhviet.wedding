@@ -2024,9 +2024,6 @@ textarea {
     padding-top: 150px
   }
 
-  .lixi.has-env.open {
-    padding-top: min(290px, 64vw)
-  }
 }
 
 .lixi.has-env .lx-back,
@@ -2133,9 +2130,15 @@ textarea {
   }
 }
 
-/* phong bì to (400px): chừa chỗ phía trên cho thiệp QR bật ra */
+/* phong bì mở: chỉ chừa một khoảng nhỏ phía trên để thiệp QR bật ra sát dưới dòng chữ */
 .lixi.has-env.open {
-  padding-top: 290px
+  padding-top: 50px
+}
+
+@media (max-width:600px) {
+  .lixi.has-env.open {
+    padding-top: min(50px, 12vw)
+  }
 }
 
 .lixi.has-env:not(.open) .lx:hover .lx-card {
@@ -3104,7 +3107,7 @@ textarea {
   font-family: var(--serif);
   font-style: italic;
   font-weight: 600;
-  font-size: 1.45em;
+  font-size: 1.85em;
   line-height: 1;
   letter-spacing: .02em;
   text-transform: none;
@@ -3176,7 +3179,7 @@ body.ready:not(.gated) #heroGuest {
   font-family: var(--serif);
   font-style: italic;
   font-weight: 600;
-  font-size: 1.5em;
+  font-size: 1.85em;
   letter-spacing: .02em;
   text-transform: none;
   margin-left: .25em
@@ -3235,75 +3238,16 @@ body.ready:not(.gated) #heroGuest {
   text-shadow: 0 1px 10px rgba(0, 0, 0, .45)
 }
 
-/* gợi ý cuộn xuống: viên nhỏ giữa đáy màn hình, mũi tên nhún nhẹ */
-.scroll-hint {
-  position: fixed;
-  left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  z-index: 70;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px 8px 18px;
-  border: 1px solid rgba(255, 255, 255, .55);
-  border-radius: 999px;
-  background: rgba(70, 79, 37, .78);
-  color: var(--cream-2);
-  font: 400 11px/1 var(--sans);
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  cursor: pointer;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, .25);
-  backdrop-filter: blur(4px);
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, 12px);
-  transition: opacity .6s, transform .6s
+/* nút tải mã QR: gắn sát dưới mép thiệp QR khi đã bật ra (app.js đặt top theo vị trí thiệp) */
+.lixi {
+  position: relative
 }
 
-.scroll-hint.show {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translate(-50%, 0)
-}
-
-.scroll-hint svg {
-  width: 18px;
-  height: 18px;
-  animation: hintBob 1.6s ease-in-out infinite
-}
-
-@keyframes hintBob {
-
-  0%,
-  100% {
-    transform: translateY(-2px);
-    opacity: .7
-  }
-
-  50% {
-    transform: translateY(3px);
-    opacity: 1
-  }
-}
-
-@media (max-width:600px) {
-  /* nằm trên hàng nút nhạc (góc phải dưới) để không đè lên nhau */
-  .scroll-hint {
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px);
-    font-size: 10px;
-    padding: 7px 12px 7px 15px
-  }
-}
-
-@media (prefers-reduced-motion:reduce) {
-  .scroll-hint svg {
-    animation: none
-  }
-}
-
-/* nút tải mã QR: hiện dưới phong bì khi đang mở */
 .lx-dl {
+  position: absolute;
+  left: 50%;
+  z-index: 6;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -3318,8 +3262,8 @@ body.ready:not(.gated) #heroGuest {
   box-shadow: 0 6px 16px rgba(40, 30, 10, .22);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-6px);
-  transition: opacity .4s .6s, transform .4s .6s, visibility 0s 1s
+  transform: translate(-50%, -6px);
+  transition: opacity .25s, transform .25s, visibility 0s .25s
 }
 
 .lx-dl[hidden] {
@@ -3331,13 +3275,75 @@ body.ready:not(.gated) #heroGuest {
   height: 16px
 }
 
-.lixi.open .lx-dl {
+.lixi.open.dl-in .lx-dl {
   opacity: 1;
   visibility: visible;
-  transform: none;
-  transition: opacity .4s .9s, transform .4s .9s, visibility 0s .9s
+  transform: translate(-50%, 0);
+  transition: opacity .35s, transform .35s, visibility 0s
 }
 
 .lx-dl:hover {
   filter: brightness(1.12)
+}
+
+/* lời mời đích danh trên trang mở thiệp — cùng kiểu với dòng ở đáy Hero, nằm ngay trên nút "Mở thiệp" */
+.opener-guest {
+  margin: clamp(22px, 4vh, 40px) auto 0;
+  padding: 0 16px;
+  max-width: 100%;
+  text-align: center;
+  font-family: var(--sans);
+  font-weight: 500;
+  font-size: clamp(11px, 1.1vw, 14px);
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--cream-2);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .6)
+}
+
+.opener-guest[hidden] {
+  display: none
+}
+
+.opener-guest>[data-text] {
+  white-space: nowrap
+}
+
+.opener-guest .hg-name {
+  display: inline-block;
+  max-width: 100%;
+  margin-left: .25em;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.85em;
+  letter-spacing: .02em;
+  text-transform: none
+}
+
+/* có lời mời thì kéo nút "Mở thiệp" lại gần hơn */
+.opener-guest:not([hidden])+.opener-btn {
+  margin-top: clamp(18px, 3vh, 30px)
+}
+
+/* tên cha mẹ: danh xưng nhỏ, nhạt; tên đậm, to hơn và sẫm màu để nổi bật */
+.iv-parents .iv-hon {
+  font-size: .86em;
+  font-weight: 400;
+  color: #6f7562;
+  letter-spacing: .02em
+}
+
+.iv-parents .iv-pn {
+  font-weight: 600;
+  font-size: 1.08em;
+  color: #2f3618;
+  letter-spacing: .01em
+}
+
+/* lời chào: bỏ đệm dưới để logo tên dâu rể nằm gần phần đếm ngược */
+.pad[data-section="welcome"] {
+  padding-bottom: 0;
+  /* giữ lề dưới của logo nằm trong khối màu (không lọt ra ngoài thành khe hở lộ nền trang) */
+  display: flow-root
 }

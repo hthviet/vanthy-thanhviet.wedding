@@ -41,6 +41,8 @@
       <h2 class="script opener-names names-split"><span data-text="couple.bride"></span><span
           class="amp">&amp;</span><span data-text="couple.groom"></span></h2>
       <p class="opener-date" data-text="event.dateText"></p>
+      <!-- lời mời đích danh (bản sao của dòng ở đáy Hero): "Trân trọng kính mời" + tên khách lấy từ link /?t=MÃ -->
+      <p class="opener-guest" id="openerGuest" hidden><span data-text="hero.greeting"></span><span class="hg-name"></span></p>
       <button type="button" class="opener-btn" id="openerBtn"></button>
     </div>
   </div>
@@ -54,12 +56,6 @@
     </svg>
   </button>
   <audio id="bgm" loop preload="none"></audio>
-
-  <!-- gợi ý cuộn xuống: chỉ hiện khi đang ở đầu trang, bấm để chuyển xuống phần kế tiếp -->
-  <button type="button" id="scrollHint" class="scroll-hint" aria-label="Cuộn xuống để xem thêm">
-    <span data-i18n="scrollMore">Cuộn xuống để xem thêm</span>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7l6 6 6-6M6 12l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>
 
   <!-- chuyển ngôn ngữ VI / EN (chỉ hiện khi đã có bản dịch tiếng Anh; bật/tắt trong Quản trị → Ngôn ngữ) -->
   <div id="langSwitch" class="lang-switch" role="group" aria-label="Ngôn ngữ / Language" hidden>
@@ -126,7 +122,7 @@
   </section>
 
   <!-- SCHEDULE -->
-  <section class="cream center pad top-0" data-section="schedule">
+  <section class="cream center pad top-10" data-section="schedule">
     <h2 class="serif-title reveal" data-text="schedule.title"></h2>
     <div class="timeline" id="timeline"></div>
   </section>
