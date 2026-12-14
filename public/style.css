@@ -2059,19 +2059,34 @@ textarea {
   z-index: 3
 }
 
-/* thiệp QR nằm trong phong bì: lúc đóng chỉ ló mép trên, phần dưới bị cắt để không lòi ra đáy */
+/* thiệp QR nằm trong phong bì: khung .lx-clip cắt mọi thứ dưới mép đáy túi trước,
+   nên dù đang mở, đóng hay giữa chừng thì thiệp cũng không thể lòi ra dưới đáy phong bì */
+.lx-clip {
+  display: contents
+}
+
+.lixi.has-env .lx-clip {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -200%;
+  bottom: 4%;
+  overflow: hidden;
+  pointer-events: none
+}
+
 .lixi.has-env .lx-card {
+  position: absolute;
   left: 15% !important;
   right: 15% !important;
-  bottom: 4%;
+  bottom: 0;
   padding: 10px 10px 12px;
   transform: translateY(42%);
-  clip-path: inset(0 0 42% 0);
-  transition: transform .9s cubic-bezier(.3, .7, .3, 1), clip-path .5s
+  transition: transform .9s cubic-bezier(.3, .7, .3, 1)
 }
 
 .lixi.has-env.open .lx-card {
-  clip-path: inset(0);
   animation: lxOutEnv 1.2s cubic-bezier(.3, .7, .3, 1) .1s both
 }
 
@@ -2096,7 +2111,7 @@ textarea {
   }
 }
 
-/* đóng phong bì: thiệp nhấc lên, chui ra sau túi trước rồi trượt xuống — phần cắt mép dưới chạy cùng nhịp nên không lòi ra đáy */
+/* đóng phong bì: thiệp nhấc lên, chui ra sau túi trước rồi trượt xuống */
 .lixi.has-env.closing .lx-card {
   animation: lxInEnv 1s cubic-bezier(.4, 0, .3, 1) both
 }
@@ -2104,13 +2119,11 @@ textarea {
 @keyframes lxInEnv {
   0% {
     transform: translateY(-58%) scale(1.06);
-    clip-path: inset(0);
     z-index: 5
   }
 
   38% {
     transform: translateY(-84%);
-    clip-path: inset(0);
     z-index: 5
   }
 
@@ -2118,14 +2131,8 @@ textarea {
     z-index: 2
   }
 
-  70% {
-    transform: translateY(0);
-    clip-path: inset(0)
-  }
-
   100% {
     transform: translateY(42%);
-    clip-path: inset(0 0 42% 0);
     z-index: 2
   }
 }

@@ -264,43 +264,50 @@ function parseRange(h, size) {
 }
 const fileHeaders = (type, extra = {}) => ({ 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable', ...extra });
 
-// chép đoạn [a, b] của một luồng sang writable mà không nạp cả tệp vào bộ nhớ
-async function copySlice(body, writable, a, b) {
-  const reader = body.getReader(), w = writable.getWriter();
-  let pos = 0;
-  try {
-    while (pos <= b) {
-      const { done, value } = await reader.read(); if (done) break;
-      const s = Math.max(a - pos, 0), e = Math.min(b - pos + 1, value.length);
-      if (e > s) await w.write(value.subarray(s, e));
-      pos += value.length;
-    }
-  } finally { reader.cancel().catch(() => {}); w.releaseLock(); }
+// chép byte [a, b] của một phần tệp (Static Assets) sang writer mà không nạp cả tệp vào bộ nhớ.
+// Luồng đọc từ Assets đôi khi kết thúc sớm (không báo lỗi) → đếm số byte đã chép, thiếu thì đọc lại từ chỗ dở.
+async function pumpPart(env, url, a, b, w) {
+  let got = a;
+  for (let tries = 0; got <= b && tries < 6; tries++) {
+    const res = await env.ASSETS.fetch(new Request(url, { headers: { Range: `bytes=${got}-${b}` } }));
+    if (!res.ok || !res.body) continue;
+    const cr = res.status === 206 && /bytes (\d+)-/.exec(res.headers.get('Content-Range') || '');
+    let pos = cr ? +cr[1] : 0; // máy chủ bỏ qua Range → luồng bắt đầu từ byte 0, tự bỏ phần đầu
+    const reader = res.body.getReader();
+    try {
+      while (got <= b) {
+        const { done, value } = await reader.read(); if (done) break;
+        const s = Math.max(got - pos, 0), e = Math.min(b - pos + 1, value.length);
+        if (e > s) { await w.write(value.subarray(s, e)); got = pos + e; }
+        pos += value.length;
+      }
+    } finally { reader.cancel().catch(() => {}); }
+  }
+  if (got <= b) throw new Error(`thiếu dữ liệu ${url} (${got}/${b})`);
 }
 
-// tệp lớn đã cắt thành nhiều phần trong Static Assets -> ghép lại thành một luồng
+// tệp lớn đã cắt thành nhiều phần trong Static Assets -> ghép lại thành một luồng (có hỗ trợ Range)
 function serveChunked(req, env, info) {
   const r = parseRange(req.headers.get('Range'), info.size);
   if (r?.invalid) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${info.size}` } });
   const start = r ? r.start : 0, end = r ? r.end : info.size - 1;
-  const { readable, writable } = new TransformStream();
+  const headers = fileHeaders(info.type, { 'Content-Length': String(end - start + 1) });
+  if (r) headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
+  if (req.method === 'HEAD') return new Response(null, { status: r ? 206 : 200, headers });
+  const { readable, writable } = new FixedLengthStream(end - start + 1);
   (async () => {
+    const w = writable.getWriter();
     let off = 0;
     try {
       for (const part of info.parts) {
         const pS = off, pE = off + part.size - 1; off += part.size;
         if (pE < start || pS > end) continue;
-        const a = Math.max(start, pS) - pS, b = Math.min(end, pE) - pS;
-        const res = await env.ASSETS.fetch(new Request(new URL(part.path, req.url), { headers: { Range: `bytes=${a}-${b}` } }));
-        if (res.status === 206) await res.body.pipeTo(writable, { preventClose: true });
-        else await copySlice(res.body, writable, a, b); // máy chủ bỏ qua Range → tự cắt luồng
+        await pumpPart(env, new URL(part.path, req.url), Math.max(start, pS) - pS, Math.min(end, pE) - pS, w);
       }
-      await writable.close();
-    } catch (e) { await writable.abort(e); }
+      await w.close();
+    } catch (e) { console.error('serveChunked', e?.message); await w.abort(e).catch(() => {}); }
   })();
-  const headers = fileHeaders(info.type, { 'Content-Length': String(end - start + 1) });
-  if (r) headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
-  return new Response(req.method === 'HEAD' ? null : readable, { status: r ? 206 : 200, headers });
+  return new Response(readable, { status: r ? 206 : 200, headers });
 }
 
 async function serveUpload(req, env, url) {
