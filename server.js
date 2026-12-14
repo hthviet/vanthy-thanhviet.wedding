@@ -71,6 +71,33 @@ const UPLOAD_TYPES = {
   'video/mp4': '.mp4', 'video/webm': '.webm',
 };
 
+// thẻ xem trước khi gửi link qua Zalo/Messenger/Facebook (Open Graph) — chèn vào giữa <!--og--> … <!--/og--> của index.html
+function ogBlock(c, guest, origin, search) {
+  const e = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const cp = c.couple || {}, ev = c.event || {};
+  const names = [cp.bride, cp.groom].filter(Boolean).join(' & ');
+  const title = names ? names + ' · Thiệp cưới' : 'Thiệp cưới';
+  const info = [String(ev.dateText || '').replace(/\s*\.\s*/g, '.'), ev.venueName].filter(Boolean).join(' · ');
+  const desc = (guest ? `Trân trọng kính mời ${guest} đến dự lễ cưới của chúng mình` : 'Trân trọng kính mời bạn đến dự lễ cưới của chúng mình') + (info ? ' · ' + info : '');
+  const own = c.images?.og;
+  const img = /^https?:/.test(own || '') ? own : origin + (own || '/img/og.jpg?v=1');
+  return [
+    `<title>${e(title)}</title>`,
+    `<meta name="description" content="${e(desc)}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="${e(title)}">`,
+    `<meta property="og:locale" content="vi_VN">`,
+    `<meta property="og:url" content="${e(origin + '/' + search)}">`,
+    `<meta property="og:title" content="${e(title)}">`,
+    `<meta property="og:description" content="${e(desc)}">`,
+    `<meta property="og:image" content="${e(img)}">`,
+    own ? '' : `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg">`,
+    `<meta property="og:image:alt" content="${e(title)}">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+  ].filter(Boolean).join('\n  ');
+}
+const injectOg = (html, block) => html.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '<!--og-->\n  ' + block + '\n  <!--/og-->');
+
 function send(res, status, body, headers = {}) {
   const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
   res.writeHead(status, { 'Content-Type': isObj ? MIME['.json'] : 'text/plain; charset=utf-8', ...headers });
@@ -304,7 +331,13 @@ async function handle(req, res) {
   // --- tệp tĩnh ---
   if (m !== 'GET' && m !== 'HEAD') return send(res, 405, 'Method not allowed');
   if (p.startsWith('/uploads/')) return serveStatic(res, UPLOADS, p.slice('/uploads/'.length));
-  if (p === '/' ) return serveStatic(res, PUBLIC, 'index.html');
+  if (p === '/' || p === '/index.html') {
+    const t = url.searchParams.get('t') || '';
+    const g = CODE_RE.test(t) ? readJSON(GUESTS_FILE, []).find(x => x.code === t) : null;
+    const origin = (req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host;
+    const html = injectOg(fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'), ogBlock(readJSON(CONTENT_FILE, {}), g ? String(g.name).trim().slice(0, 120) : '', origin, g || CODE_RE.test(t) ? '?t=' + t : ''));
+    return send(res, 200, m === 'HEAD' ? '' : html, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+  }
   if (p === '/admin' || p === '/admin/') return serveStatic(res, PUBLIC, 'admin.html');
   return serveStatic(res, PUBLIC, p.slice(1));
 }

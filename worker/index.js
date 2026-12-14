@@ -43,6 +43,44 @@ async function pbkdf2(pw, salt, iter = PBKDF2_ITER) {
 const kvGet = async (env, k) => { const r = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first(); return r ? JSON.parse(r.v) : null; };
 const kvSet = (env, k, v) => env.DB.prepare('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, JSON.stringify(v)).run();
 
+// thẻ xem trước khi gửi link qua Zalo/Messenger/Facebook (Open Graph) — chèn vào giữa <!--og--> … <!--/og--> của index.html
+function ogBlock(c, guest, origin, search) {
+  const e = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const cp = c.couple || {}, ev = c.event || {};
+  const names = [cp.bride, cp.groom].filter(Boolean).join(' & ');
+  const title = names ? names + ' · Thiệp cưới' : 'Thiệp cưới';
+  const info = [String(ev.dateText || '').replace(/\s*\.\s*/g, '.'), ev.venueName].filter(Boolean).join(' · ');
+  const desc = (guest ? `Trân trọng kính mời ${guest} đến dự lễ cưới của chúng mình` : 'Trân trọng kính mời bạn đến dự lễ cưới của chúng mình') + (info ? ' · ' + info : '');
+  const own = c.images?.og;
+  const img = /^https?:/.test(own || '') ? own : origin + (own || '/img/og.jpg?v=1');
+  return [
+    `<title>${e(title)}</title>`,
+    `<meta name="description" content="${e(desc)}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="${e(title)}">`,
+    `<meta property="og:locale" content="vi_VN">`,
+    `<meta property="og:url" content="${e(origin + '/' + search)}">`,
+    `<meta property="og:title" content="${e(title)}">`,
+    `<meta property="og:description" content="${e(desc)}">`,
+    `<meta property="og:image" content="${e(img)}">`,
+    own ? '' : `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg">`,
+    `<meta property="og:image:alt" content="${e(title)}">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+  ].filter(Boolean).join('\n  ');
+}
+const injectOg = (html, block) => html.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '<!--og-->\n  ' + block + '\n  <!--/og-->');
+
+async function serveIndex(req, env, url) {
+  const res = await env.ASSETS.fetch(req);
+  if (req.method !== 'GET' || !res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
+  const c = (await kvGet(env, 'content').catch(() => null)) || DEFAULT_CONTENT;
+  const t = url.searchParams.get('t') || '';
+  const g = CODE_RE.test(t) ? await env.DB.prepare('SELECT name FROM guests WHERE code = ?').bind(t).first().catch(() => null) : null;
+  const search = CODE_RE.test(t) ? '?t=' + t : '';
+  const html = injectOg(await res.text(), ogBlock(c, g?.name ? String(g.name).trim().slice(0, 120) : '', url.origin, search));
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
+}
+
 function getToken(req) { const m = /(?:^|;\s*)admin_token=([a-f0-9]+)/.exec(req.headers.get('Cookie') || ''); return m && m[1]; }
 async function isAuthed(req, env) {
   const t = getToken(req); if (!t) return false;
@@ -290,6 +328,7 @@ export default {
         if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
         return await serveUpload(req, env, url);
       }
+      if (url.pathname === '/') return await serveIndex(req, env, url);
       return env.ASSETS.fetch(req);
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, err.status);
