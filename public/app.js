@@ -203,7 +203,15 @@ async function init() {
     const v = $('#heroVideo');
     v.src = c.hero.video; v.hidden = false;
     if (c.hero.videoPos) v.style.objectPosition = c.hero.videoPos;
-    v.play().catch(() => {});
+    v.muted = v.defaultMuted = true; // iPhone chỉ cho tự phát khi video chắc chắn tắt tiếng
+    const kick = () => { if (v.paused) v.play().catch(() => {}); };
+    kick();
+    // iPhone chặn tự phát (Chế độ nguồn điện thấp, mở lại từ nền…) → phát ở lần chạm đầu tiên / khi quay lại trang
+    const GEST = ['pointerdown', 'touchend', 'click', 'scroll'];
+    const onGesture = () => { kick(); if (!v.paused) GEST.forEach(e => removeEventListener(e, onGesture, true)); };
+    GEST.forEach(e => addEventListener(e, onGesture, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+    v.addEventListener('stalled', () => setTimeout(kick, 1500));
   } else if (c.hero?.flowers !== false && window.Meadow) {
     // không có video → hoa dại đung đưa vẽ bằng canvas
     const cv = $('#heroMeadow'); cv.hidden = false; Meadow.start(cv);
