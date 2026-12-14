@@ -9,12 +9,18 @@ const safeUrl = u => (/^(https?:|\/|mailto:|tel:)/i.test(u || '') ? u : '#');
 
 // ---------- đa ngôn ngữ (VI / EN) ----------
 // Nội dung: bản tiếng Việt ở khoá gốc (vd. story.text), bản tiếng Anh ở khoá + "_en" (story.text_en).
-// Ô nào chưa dịch thì hiện tiếng Việt. Chọn ngôn ngữ: ?lang=en trên link > lựa chọn trước đó của khách > ngôn ngữ máy.
+// Ô nào chưa dịch thì để trống ở bản tiếng Anh (không hiện tiếng Việt) — trừ chữ dùng chung: chữ cái viết tắt, email, số điện thoại,
+// và giá trị không có chữ cái (giờ "18:00", ngày "09 . 01 . 2027"…). Chọn ngôn ngữ: ?lang=en trên link > lựa chọn trước đó của khách > ngôn ngữ máy.
 const LANGS = ['vi', 'en'];
 let LANG = 'vi';
+const SHARED = new Set(['couple.brideInitial', 'couple.groomInitial', 'event.contactEmail', 'event.contactPhone']);
 const tr = (c, p) => {
-  if (LANG !== 'vi') { const v = get(c, `${p}_${LANG}`); if (v != null && String(v).trim() !== '') return v; }
-  return get(c, p);
+  const vi = get(c, p);
+  if (LANG === 'vi') return vi;
+  const v = get(c, `${p}_${LANG}`);
+  if (v != null && String(v).trim() !== '') return v;
+  if (typeof vi !== 'string' || SHARED.has(p) || !/\p{L}/u.test(vi) || /^(https?:|\/|mailto:|tel:)/i.test(vi)) return vi;
+  return '';
 };
 // chữ cố định của giao diện. Chữ có sẵn trong index.html (data-i18n…) lấy bản tiếng Việt từ chính trang.
 const UI_VI = {

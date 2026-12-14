@@ -13,7 +13,7 @@ let current = 'images';
 
 // ---------- đa ngôn ngữ ----------
 // Bản tiếng Việt lưu ở khoá gốc (vd. story.text), bản tiếng Anh ở khoá + "_en" (story.text_en).
-// Ô nào để trống bản tiếng Anh thì thiệp hiện tiếng Việt.
+// Ô nào để trống bản tiếng Anh thì bản tiếng Anh của thiệp để trống ô đó (không hiện tiếng Việt).
 let editLang = (() => { try { return localStorage.getItem('adminLang') === 'en' ? 'en' : 'vi'; } catch { return 'vi'; } })();
 const NO_TRANSLATE = new Set(['couple.brideInitial', 'couple.groomInitial', 'event.contactEmail', 'event.contactPhone']);
 const canTranslate = (path, type = 'text') => ['text', 'textarea', 'textarea-sm'].includes(type) && !NO_TRANSLATE.has(path);
@@ -144,7 +144,7 @@ const PAGES = [
   ] },
   { id: 'lang', title: 'Ngôn ngữ', groups: [
     { title: 'Thiệp song ngữ: Tiếng Việt / English',
-      hint: 'Bấm "English" ở thanh trên cùng để nhập bản tiếng Anh cho từng ô chữ (mỗi ô có kèm bản tiếng Việt để đối chiếu). Ô nào để trống thì thiệp hiện tiếng Việt. Nút VI / EN chỉ hiện trên thiệp khi đã có ít nhất một bản dịch. Muốn khách nước ngoài mở thẳng bản tiếng Anh: gửi link có thêm ?lang=en ở cuối.',
+      hint: 'Bấm "English" ở thanh trên cùng để nhập bản tiếng Anh cho từng ô chữ (mỗi ô có kèm bản tiếng Việt để đối chiếu). Ô nào để trống bản tiếng Anh thì ở bản tiếng Anh của thiệp ô đó cũng để trống (không hiện tiếng Việt). Nút VI / EN chỉ hiện trên thiệp khi đã có ít nhất một bản dịch. Muốn khách nước ngoài mở thẳng bản tiếng Anh: gửi link có thêm ?lang=en ở cuối.',
       fields: [['lang.switcher', 'Hiện nút chuyển ngôn ngữ VI / EN ở góc trên thiệp', 'checkbox'], ['lang.auto', 'Khách dùng điện thoại/máy tính cài ngôn ngữ khác tiếng Việt → tự mở bản tiếng Anh', 'checkbox']] },
   ] },
   { id: 'music', title: 'Nhạc nền', render: renderMusic },
@@ -612,7 +612,7 @@ async function go(id) {
   scrollTo(0, 0);
   await (page.render || renderGroups)(page);
   addShowBox(id);
-  if (editLang !== 'vi' && page.groups) $('#page').insertAdjacentHTML('afterbegin', `<p class="lang-banner">Đang nhập <b>bản tiếng Anh</b>. Dưới mỗi ô là bản tiếng Việt để đối chiếu; ô để trống sẽ hiện tiếng Việt trên thiệp. Ô ghi “dùng chung” (ngày giờ, màu, đường link…) giống nhau ở cả hai ngôn ngữ.</p>`);
+  if (editLang !== 'vi' && page.groups) $('#page').insertAdjacentHTML('afterbegin', `<p class="lang-banner">Đang nhập <b>bản tiếng Anh</b>. Dưới mỗi ô là bản tiếng Việt để đối chiếu; ô để trống sẽ để trống trên bản tiếng Anh của thiệp. Ô ghi “dùng chung” (ngày giờ, màu, đường link…) giống nhau ở cả hai ngôn ngữ.</p>`);
   if (editLang !== 'vi' && !page.groups) $('#page').insertAdjacentHTML('afterbegin', `<p class="lang-banner">Trang này không có chữ cần dịch — ảnh, nhạc và danh sách khách dùng chung cho cả hai ngôn ngữ.</p>`);
 }
 function addShowBox(id) { if (current === id && !$('#page .show-box')) $('#page').insertAdjacentHTML('afterbegin', showBoxHTML(id)); }

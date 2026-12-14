@@ -3347,3 +3347,8 @@ body.ready:not(.gated) #heroGuest {
   /* giữ lề dưới của logo nằm trong khối màu (không lọt ra ngoài thành khe hở lộ nền trang) */
   display: flow-root
 }
+
+/* bản tiếng Anh chưa nhập tên đầy đủ: ẩn dấu "&" đứng một mình */
+.iv-couple:not(:has(.iv-name:not(:empty))) .iv-amp {
+  display: none
+}
