@@ -1555,19 +1555,28 @@ body.ready:not(.gated) .hero-center {
   min-height: 0;
   display: grid;
   place-items: center;
-  padding: 90px 20px
+  padding: 50px 20px;  
 }
 
 .rsvp-card {
   position: relative;
   z-index: 1;
-  background: rgba(232, 228, 218, .94);
   max-width: 500px;
   width: 100%;
-  padding: 34px 34px 26px;
-  clip-path: polygon(0 6%, 50% 0, 100% 6%, 100% 100%, 0 100%);
-  padding-top: 62px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, .25)
+  padding: 34px 34px 30px;
+  padding-top: calc(var(--rs-t, 60px) + 22px)
+}
+
+/* nền khung bằng SVG (app.js › setupRsvpBg) */
+.rs-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, .28))
 }
 
 .rsvp-card .serif-title {
@@ -1764,7 +1773,7 @@ textarea {
 
 /* mừng cưới gọn: bớt khoảng đệm, không chừa chỗ cho tiêu đề / gợi ý đang để trống */
 .gift-sec.pad {
-  padding: 56px 22px 60px
+  padding: 5px 22px 60px
 }
 
 .gift-sec .serif-title:empty,
@@ -2001,18 +2010,22 @@ textarea {
 
 /* phong bì bằng ảnh (thân sau 718×799 + túi trước 799×534, túi phủ đúng phần thân dưới) */
 .lixi.has-env .lx {
-  width: 230px;
+  width: 400px;
   height: auto;
   aspect-ratio: 718/799
 }
 
 @media (max-width:600px) {
   .lixi.has-env .lx {
-    width: 210px
+    width: min(400px, 88vw)
   }
 
   .lixi.open {
     padding-top: 150px
+  }
+
+  .lixi.has-env.open {
+    padding-top: min(290px, 64vw)
   }
 }
 
@@ -2084,6 +2097,45 @@ textarea {
     transform: translateY(-58%) scale(1.06);
     z-index: 5
   }
+}
+
+/* đóng phong bì: thiệp nhấc lên, chui ra sau túi trước rồi trượt xuống — phần cắt mép dưới chạy cùng nhịp nên không lòi ra đáy */
+.lixi.has-env.closing .lx-card {
+  animation: lxInEnv 1s cubic-bezier(.4, 0, .3, 1) both
+}
+
+@keyframes lxInEnv {
+  0% {
+    transform: translateY(-58%) scale(1.06);
+    clip-path: inset(0);
+    z-index: 5
+  }
+
+  38% {
+    transform: translateY(-84%);
+    clip-path: inset(0);
+    z-index: 5
+  }
+
+  39% {
+    z-index: 2
+  }
+
+  70% {
+    transform: translateY(0);
+    clip-path: inset(0)
+  }
+
+  100% {
+    transform: translateY(42%);
+    clip-path: inset(0 0 42% 0);
+    z-index: 2
+  }
+}
+
+/* phong bì to (400px): chừa chỗ phía trên cho thiệp QR bật ra */
+.lixi.has-env.open {
+  padding-top: 290px
 }
 
 .lixi.has-env:not(.open) .lx:hover .lx-card {
@@ -2587,7 +2639,7 @@ textarea {
   }
 
   .rsvp-card {
-    padding: 58px 20px 22px
+    padding: calc(var(--rs-t, 50px) + 18px) 22px 24px
   }
 
   .rsvp-card .row2 {
@@ -3165,3 +3217,127 @@ body.ready:not(.gated) #heroGuest {
   padding-top: max(58px, calc(var(--hh) * .27))
 }
 
+
+/* mừng cưới: nền kem mặc định; có ảnh nền tuỳ chọn thì phủ ảnh và đổi chữ sáng có bóng cho dễ đọc */
+.gift-sec>.bg.no-img {
+  display: none
+}
+
+.gift-sec>:not(.bg) {
+  position: relative;
+  z-index: 1
+}
+
+.gift-sec:has(>.bg:not(.no-img)) .serif-title,
+.gift-sec:has(>.bg:not(.no-img)) .prose,
+.gift-sec:has(>.bg:not(.no-img)) .lx-hint {
+  color: var(--cream-2);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, .45)
+}
+
+/* gợi ý cuộn xuống: viên nhỏ giữa đáy màn hình, mũi tên nhún nhẹ */
+.scroll-hint {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 18px;
+  border: 1px solid rgba(255, 255, 255, .55);
+  border-radius: 999px;
+  background: rgba(70, 79, 37, .78);
+  color: var(--cream-2);
+  font: 400 11px/1 var(--sans);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .25);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+  transition: opacity .6s, transform .6s
+}
+
+.scroll-hint.show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0)
+}
+
+.scroll-hint svg {
+  width: 18px;
+  height: 18px;
+  animation: hintBob 1.6s ease-in-out infinite
+}
+
+@keyframes hintBob {
+
+  0%,
+  100% {
+    transform: translateY(-2px);
+    opacity: .7
+  }
+
+  50% {
+    transform: translateY(3px);
+    opacity: 1
+  }
+}
+
+@media (max-width:600px) {
+  /* nằm trên hàng nút nhạc (góc phải dưới) để không đè lên nhau */
+  .scroll-hint {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px);
+    font-size: 10px;
+    padding: 7px 12px 7px 15px
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .scroll-hint svg {
+    animation: none
+  }
+}
+
+/* nút tải mã QR: hiện dưới phong bì khi đang mở */
+.lx-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--olive);
+  color: var(--cream-2);
+  font: 500 12px/1 var(--sans);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow: 0 6px 16px rgba(40, 30, 10, .22);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: opacity .4s .6s, transform .4s .6s, visibility 0s 1s
+}
+
+.lx-dl[hidden] {
+  display: none
+}
+
+.lx-dl svg {
+  width: 16px;
+  height: 16px
+}
+
+.lixi.open .lx-dl {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity .4s .9s, transform .4s .9s, visibility 0s .9s
+}
+
+.lx-dl:hover {
+  filter: brightness(1.12)
+}

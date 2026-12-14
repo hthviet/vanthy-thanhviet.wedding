@@ -35,6 +35,7 @@ const UI_EN = {
   greet: 'Cordially inviting', at: 'At', month: m => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1], weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   openerEyebrow: 'You are cordially invited', openerBtn: 'Open invitation', hintOpen: 'Tap to open', hintClose: 'Tap again to close',
   // chữ trong index.html
+  scrollMore: 'Scroll for more', qrDl: 'Download QR code',
   cdD: 'Days', cdH: 'Hours', cdM: 'Minutes', cdS: 'Seconds', map: 'View map ↗',
   fName: 'Full name *', fPhone: 'Phone number', fAttend: 'Attendance', fYes: 'Joyfully accept', fNo: 'Regretfully decline',
   fSideAria: 'Guest of', fSide: 'Guest of…', fBride: "Bride's family", fGroom: "Groom's family",
@@ -214,15 +215,51 @@ async function init() {
     const btn = $('.lx', w), hint = $('.lx-hint', w), useHint = !!hint.textContent.trim();
     btn.addEventListener('click', () => {
       const open = w.classList.toggle('open');
+      // hiệu ứng đóng chạy 1 lần rồi gỡ lớp, để lần mở/hover sau không bị giữ trạng thái cũ
+      w.classList.toggle('closing', !open);
       btn.setAttribute('aria-expanded', open);
       if (useHint) hint.textContent = ui(open ? 'hintClose' : 'hintOpen');
     });
+    w.addEventListener('animationend', e => { if (e.animationName === 'lxInEnv') w.classList.remove('closing'); });
+    // nút tải mã QR: chỉ khi đã có ảnh QR thật (không phải ảnh mẫu)
+    const dl = $('.lx-dl', w), qr = $('.lx-card img', w)?.getAttribute('src') || '';
+    if (dl && qr && !/\/img\/ph-/.test(qr)) {
+      const ext = (/\.(png|jpe?g|webp|gif|svg)(?:$|\?)/i.exec(qr)?.[1] || 'png').toLowerCase();
+      const fname = 'QR-mung-cuoi.' + ext;
+      dl.href = qr; dl.download = fname; dl.hidden = false;
+      // tải dạng blob để luôn lưu thành tệp (kể cả ảnh từ KV); lỗi thì để trình duyệt mở ảnh như link thường
+      dl.addEventListener('click', async e => {
+        e.preventDefault();
+        try {
+          const blob = await fetch(qr).then(r => { if (!r.ok) throw 0; return r.blob(); });
+          const u = URL.createObjectURL(blob), a = Object.assign(document.createElement('a'), { href: u, download: fname });
+          document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+        } catch { window.open(qr, '_blank', 'noopener'); }
+      });
+    }
   });
   if (show('wishes')) setupWishes(c);
+  setupScrollHint();
   setupReveal();
   setupParallax();
 
   requestAnimationFrame(() => document.body.classList.add('ready'));
+}
+
+// gợi ý cuộn: hiện sau khi mở thiệp 1,5s nếu khách vẫn ở đầu trang; cuộn xuống thì ẩn, quay lại đầu trang thì hiện lại
+function setupScrollHint() {
+  const el = $('#scrollHint');
+  if (!el) return;
+  let ready = false;
+  const upd = () => el.classList.toggle('show', ready && !document.body.classList.contains('gated') && scrollY < 60 && document.documentElement.scrollHeight > innerHeight * 1.3);
+  addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd);
+  new MutationObserver(upd).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  setTimeout(() => { ready = true; upd(); }, 1500);
+  el.addEventListener('click', () => {
+    // xuống phần đầu tiên nằm dưới màn hình đầu (sau Hero + Ngày & Địa điểm)
+    const next = [...document.querySelectorAll('section[data-section]')].find(s => !s.hidden && s.offsetHeight && s.getBoundingClientRect().top > innerHeight * .6);
+    scrollTo({ top: next ? next.getBoundingClientRect().top + scrollY : innerHeight * .9, behavior: 'smooth' });
+  });
 }
 
 function setupCountdown(dt) {
@@ -542,5 +579,46 @@ function setupInviteBg() {
   new ResizeObserver(draw).observe(card); draw();
 }
 setupInviteBg();
+
+// khung "Xác nhận tham dự": vòm trên cong mềm (thay đỉnh nhọn), góc dưới bo tròn, vân giấy + viền mảnh bên trong
+function setupRsvpBg() {
+  const card = $('.rsvp-card'), svg = $('#rsBg');
+  if (!card || !svg) return;
+  svg.innerHTML = `<defs>
+      <filter id="rsPaper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7"/>
+        <feColorMatrix values="0 0 0 0 .36  0 0 0 0 .34  0 0 0 0 .26  0 0 0 .08 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+      <linearGradient id="rsShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#8a7f62" stop-opacity=".08"/></linearGradient>
+      <clipPath id="rsClip"><path/></clipPath>
+    </defs>
+    <path class="rs-shape" fill="#ebe7dc" fill-opacity=".96"/>
+    <g clip-path="url(#rsClip)"><rect width="100%" height="100%" fill="url(#rsShade)"/><rect width="100%" height="100%" fill="#000" filter="url(#rsPaper)"/></g>
+    <path class="rs-edge" fill="none" stroke="#6b7a3e" stroke-opacity=".35" stroke-width="1"/>
+    <path class="rs-edge2" fill="none" stroke="#6b7a3e" stroke-opacity=".18" stroke-width=".8"/>
+    <g class="rs-sprig" fill="#6b7a3e" fill-opacity=".55" stroke="none">
+      <path d="M0 0 C-14 -2 -30 4 -44 2 M0 0 C14 -2 30 4 44 2" fill="none" stroke="#6b7a3e" stroke-opacity=".5" stroke-width="1"/>
+      <path d="M-14 -1 C-18 -9 -26 -10 -30 -8 C-26 -3 -20 -1 -14 -1Z"/><path d="M-26 2 C-30 9 -37 10 -41 8 C-38 3 -32 1 -26 2Z"/>
+      <path d="M14 -1 C18 -9 26 -10 30 -8 C26 -3 20 -1 14 -1Z"/><path d="M26 2 C30 9 37 10 41 8 C38 3 32 1 26 2Z"/>
+      <circle r="3.2"/><circle r="6" fill="none" stroke="#6b7a3e" stroke-opacity=".45" stroke-width=".8"/>
+    </g>`;
+  // dáng khung trong hộp (x, y, w, h): vòm cao t, góc dưới bo r
+  const shape = (x, y, w, h, t, r) => `M${x} ${y + t} C${x} ${y + t * .3} ${x + w * .2} ${y} ${x + w / 2} ${y}
+    C${x + w * .8} ${y} ${x + w} ${y + t * .3} ${x + w} ${y + t} L${x + w} ${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h}
+    L${x + r} ${y + h} Q${x} ${y + h} ${x} ${y + h - r}Z`;
+  const draw = () => {
+    const w = card.offsetWidth, h = card.offsetHeight;
+    if (!w || !h) return;
+    const t = Math.max(34, Math.min(w * .14, 72)), r = Math.max(12, Math.min(w * .04, 22));
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const d = shape(0, 0, w, h, t, r);
+    svg.querySelectorAll('.rs-shape, #rsClip path').forEach(p => p.setAttribute('d', d));
+    const k = 9, k2 = 14;
+    svg.querySelector('.rs-edge').setAttribute('d', shape(k, k, w - 2 * k, h - 2 * k, t - k * .6, Math.max(4, r - k * .6)));
+    svg.querySelector('.rs-edge2').setAttribute('d', shape(k2, k2, w - 2 * k2, h - 2 * k2, t - k2 * .6, Math.max(3, r - k2 * .6)));
+    svg.querySelector('.rs-sprig').setAttribute('transform', `translate(${w / 2} ${k2 + 16})`);
+    card.style.setProperty('--rs-t', t + 'px');
+  };
+  new ResizeObserver(draw).observe(card); draw();
+}
+setupRsvpBg();
 
 init().catch(err => { console.error(err); document.body.classList.add('ready'); });

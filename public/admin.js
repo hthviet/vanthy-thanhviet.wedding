@@ -92,7 +92,7 @@ const IMAGE_SLOTS = [
   ['framePortrait', 'Khung tranh dọc', 'PNG/WebP nền trong suốt. Mặc định: khung Louis XV Regency, The Met (CC0).', true],
   ['venueBg', 'Nền phần "Ngày & Địa điểm"', 'Ảnh ngang rộng (dải ảnh ~3.7:1), phần giữa ảnh nằm sau khung chữ. Để trống thì dùng ảnh bìa.'],
   ['venue', 'Khung chữ "Ngày & Địa điểm"', 'PNG nền trong suốt, tỉ lệ ~3:4 (VD: tấm bảng viền lượn). Để trống thì dùng khung vẽ sẵn.', true],
-  ['rsvp', 'Nền phần xác nhận tham dự', 'Phía sau tấm thiệp RSVP.'],
+  ['giftBg', 'Nền phần mừng cưới', 'Phía sau phong bì mừng cưới. Để trống thì dùng nền kem mặc định.'],
   ['footer', 'Nền chân trang', 'Phần cuối thiệp.'],
   ['qrBride', 'Mã QR mừng cưới — Nhà gái', 'Ảnh vuông.', true],
   ['qrGroom', 'Mã QR mừng cưới — Nhà trai', 'Ảnh vuông.', true],

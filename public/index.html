@@ -55,6 +55,12 @@
   </button>
   <audio id="bgm" loop preload="none"></audio>
 
+  <!-- gợi ý cuộn xuống: chỉ hiện khi đang ở đầu trang, bấm để chuyển xuống phần kế tiếp -->
+  <button type="button" id="scrollHint" class="scroll-hint" aria-label="Cuộn xuống để xem thêm">
+    <span data-i18n="scrollMore">Cuộn xuống để xem thêm</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7l6 6 6-6M6 12l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+
   <!-- chuyển ngôn ngữ VI / EN (chỉ hiện khi đã có bản dịch tiếng Anh; bật/tắt trong Quản trị → Ngôn ngữ) -->
   <div id="langSwitch" class="lang-switch" role="group" aria-label="Ngôn ngữ / Language" hidden>
     <button type="button" data-lang="vi" lang="vi" title="Tiếng Việt">VI</button><button type="button" data-lang="en"
@@ -231,8 +237,9 @@
 
   <!-- RSVP -->
   <section class="rsvp center" id="rsvp" data-section="rsvp">
-    <div class="bg" data-img="rsvp"></div>
     <div class="rsvp-card reveal">
+      <!-- khung giấy vẽ bằng SVG (app.js › setupRsvpBg): đỉnh vòm mềm, bo góc, viền mảnh bên trong -->
+      <svg class="rs-bg" id="rsBg" aria-hidden="true" preserveAspectRatio="none"></svg>
       <p class="eyebrow small" data-text="rsvp.label"></p>
       <h2 class="serif-title" data-text="rsvp.title"></h2>
       <p class="prose" data-text="rsvp.text"></p>
@@ -298,6 +305,8 @@
 
   <!-- GIFT -->
   <section class="cream center pad gift-sec" data-section="gift">
+    <!-- nền tuỳ chọn (Admin › Ảnh › Nền phần mừng cưới); để trống thì dùng nền kem mặc định -->
+    <div class="bg" data-img="giftBg"></div>
     <h2 class="serif-title reveal" data-text="notes.giftTitle"></h2>
     <p class="prose narrow reveal" data-text="notes.gift"></p>
     <!-- tiền mừng: bao lì xì, bấm vào thì mở ra mã QR -->
@@ -321,6 +330,8 @@
           <span class="lx-flap"></span><img class="lx-fimg" data-src="envFront" alt="" draggable="false">
         </button>
         <p class="lx-hint"></p>
+        <!-- tải ảnh mã QR (nằm ngoài nút phong bì; hiện khi phong bì đang mở) -->
+        <a class="lx-dl" href="#" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="qrDl">Tải mã QR</span></a>
       </div>
     </div>
   </section>
