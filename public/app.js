@@ -271,7 +271,8 @@ function setupFrames(frames) {
 
 // tên cô dâu & chú rể luôn nằm trên 1 dòng: thu nhỏ chữ khi màn hình hẹp (không phóng to quá cỡ gốc trong CSS)
 function setupFitNames() {
-  const els = $$('.hero-names, .hero-meta, #heroGuest, .signature, .names, .opener-names, .parents p[data-text$="Parents"], .wishes [data-text^="wishes."], .footer-info .meta, .footer-info [data-text="footer.text"]');
+  // #heroGuest không thu nhỏ: giữ cỡ chữ cố định dù có/không có tên khách — tên dài thì xuống dòng (xem CSS)
+  const els = $$('.hero-names, .hero-meta, .signature, .names, .opener-names, .parents p[data-text$="Parents"], .wishes [data-text^="wishes."], .footer-info .meta, .footer-info [data-text="footer.text"]');
   const fit = () => { els.forEach(fitOne); sameSize($$('.parents p[data-text$="Parents"]')); };
   // 2 bên Nhà gái / Nhà trai dùng chung cỡ chữ (lấy cỡ nhỏ hơn) để trông cân đối
   const sameSize = group => {

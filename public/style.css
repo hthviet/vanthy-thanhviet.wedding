@@ -397,7 +397,9 @@ body.ready .opener-inner {
   max-height: 1000px;
   color: var(--cream-2);
   overflow: hidden;
-  background: #fff
+  background: #fff;
+  /* cỡ chữ tên cô dâu & chú rể — lời mời đích danh (#heroGuest) dùng 50% cỡ này */
+  --names-fs: clamp(20px, 9vw, 70px)
 }
 
 .hero .bg,
@@ -573,7 +575,7 @@ body.ready:not(.gated) .hero .bg {
 }
 
 .hero-names {
-  font-size: clamp(54px, 9vw, 128px);
+  font-size: var(--names-fs);
   line-height: 1;
   font-weight: 400;
   color: var(--cream-2);
@@ -710,7 +712,8 @@ body.ready:not(.gated) .hero-center {
   .hero {
     height: max(60.5vw, 200px);
     min-height: 0;
-    max-height: none
+    max-height: none;
+    --names-fs: max(56px, 4.53vw)
   }
 
   .hero .bg {
@@ -740,7 +743,6 @@ body.ready:not(.gated) .hero-center {
     left: 0;
     right: 0;
     transform: translateY(-50%);
-    font-size: max(56px, 4.53vw);
     line-height: 1.1;
     padding: 0
   }
@@ -2691,8 +2693,7 @@ textarea {
 .hero:has(+ .venue:not([hidden])) .hero-names {
   position: static;
   transform: none;
-  padding-top: .1em;
-  font-size: clamp(38px, min(9vw, calc(var(--hh) * .24)), 96px)
+  padding-top: .1em
 }
 
 /* ngày | địa điểm đã có đầy đủ ngay bên dưới */
@@ -3079,23 +3080,36 @@ textarea {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 7%;
+  /* neo TÂM dòng (không neo cạnh dưới) để luôn canh giữa cùng một chỗ dù có/không có tên khách hay tên dài xuống 2 dòng:
+     15% + nửa chiều cao 1 dòng có tên khách (~2.7em) → giống hệt vị trí cũ khi có tên */
+  bottom: calc(15% + 1.35em);
+  transform: translateY(50%);
   z-index: 2;
   margin: 0 auto;
   padding: 0 16px;
   max-width: 100%;
   width: fit-content;
-  white-space: nowrap;
   text-align: center;
   font-family: var(--sans);
   font-weight: 500;
-  font-size: clamp(11px, 1vw, 14px);
+  /* tỉ lệ theo cỡ chữ tên ở giữa, co giãn cùng tên; cùng một cỡ dù có hay không có tên khách (JS không thu nhỏ dòng này) */
+  font-size: calc(var(--names-fs) * .37);
   letter-spacing: .22em;
   text-transform: uppercase;
   color: var(--cream-2);
   text-shadow: 0 1px 8px rgba(0, 0, 0, .6);
   opacity: 0;
   transition: opacity 1.2s .9s
+}
+
+/* "Trân trọng kính mời" luôn 1 dòng; tên khách là 1 khối — không đủ chỗ thì cả tên xuống dòng dưới (giữ nguyên cỡ chữ) */
+#heroGuest>[data-text] {
+  white-space: nowrap
+}
+
+#heroGuest .hg-name {
+  display: inline-block;
+  max-width: 100%
 }
 
 #heroGuest[hidden] {
@@ -3113,7 +3127,7 @@ body.ready:not(.gated) #heroGuest {
   font-size: 1.5em;
   letter-spacing: .02em;
   text-transform: none;
-  margin-left: .5em
+  margin-left: .25em
 }
 
 #heroGuest .hg-name:empty {
@@ -3123,24 +3137,21 @@ body.ready:not(.gated) #heroGuest {
 /* hero thu gọn: cao 30% để đủ chỗ cho huy hiệu, tên, dải ngày | địa điểm và lời mời */
 .hero:has(+ .venue:not([hidden])) {
   --hh: 30svh;
-  min-height: 210px
+  min-height: 210px;
+  --names-fs: clamp(20px, min(9vw, calc(var(--hh) * 1.5)), 50px)
 }
 
 .hero:has(+ .venue:not([hidden])) + .venue {
   min-height: calc(100svh - max(30svh, 210px))
 }
 
+/* chừa chỗ dưới cho dòng lời mời: 15% (khoảng cách đáy) + chiều cao dòng (tên khách 1.5em × 50% cỡ tên × line-height ~1.2) */
 .hero:has(+ .venue:not([hidden])):has(#heroGuest:not([hidden])) .hero-center {
-  padding-bottom: calc(max(210px, var(--hh)) * .16)
+  padding-bottom: calc(max(210px, var(--hh)) * .15 + var(--names-fs) * 1)
 }
 
 .hero:has(+ .venue:not([hidden])) .hero-meta {
   margin-top: max(6px, calc(var(--hh) * .03))
-}
-
-.hero:has(+ .venue:not([hidden])) #heroGuest {
-  bottom: 6%;
-  font-size: clamp(9.5px, min(1vw, 1.5svh), 13px)
 }
 
 /* hero thu gọn: huy hiệu nhỏ hơn, tên bắt đầu dưới huy hiệu */
@@ -3154,6 +3165,3 @@ body.ready:not(.gated) #heroGuest {
   padding-top: max(58px, calc(var(--hh) * .27))
 }
 
-.hero:has(+ .venue:not([hidden])) .hero-names {
-  font-size: clamp(36px, min(9vw, calc(var(--hh) * .22)), 92px)
-}
