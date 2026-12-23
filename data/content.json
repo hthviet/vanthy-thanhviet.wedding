@@ -220,15 +220,15 @@
     "travel": false,
     "schedule": true,
     "rsvp": true,
-    "rsvpHeroBtn": false,
     "rsvpWishBtn": true,
     "notes": false,
     "gift": true,
     "music": true,
     "theme": true,
-    "wishes": true
+    "wishes": true,
+    "rsvpHeroBtn": false
   },
-  "_rev": 39,
+  "_rev": 40,
   "wishes": {
     "label": ""
   },
@@ -242,5 +242,18 @@
     "invite": "Trân trọng kính mời\nQuý khách đến dự tiệc mừng chung vui\nCùng gia đình chúng tôi",
     "closing": "Sự hiện diện của quý khách\nLà niềm vinh hạnh cho gia đình chúng tôi!",
     "sign": ""
+  },
+  "variants": {
+    "v": {
+      "groomFirst": true,
+      "event": {
+        "datetime": "2027-01-17T11:00",
+        "dateText": "17.01.2027",
+        "lunarText": "Nhằm Ngày 10 Tháng 12 Năm Bính Ngọ",
+        "venueMain": "TƯ GIA NHÀ TRAI",
+        "venueAddress": "Mỹ Tịnh An, Đồng Tháp",
+        "mapUrl": "https://maps.app.goo.gl/cJ5HdAoJJ2w4aqCE9"
+      }
+    }
   }
 }

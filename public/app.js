@@ -161,13 +161,32 @@ function setupLangSwitch(c) {
   });
 }
 
-let GUEST = '';
+// ---------- phiên bản thiệp ----------
+// content.variants[khoá] (vd. "v" = tiệc nhà trai, mở ở /v): event.* ghi đè bản gốc (ô để trống = dùng bản gốc);
+// groomFirst → đảo mọi khoá couple.bride* ↔ couple.groom* (tên, chữ lồng, cột Nhà trai | Nhà gái, tên đầy đủ…). Giống applyVariant ở server.
+const DEFAULT_VARIANTS = { v: { groomFirst: true } }; // có sẵn, chưa lưu gì trong quản trị vẫn mở được /v
+const variantOf = (c, key) => (key ? c.variants?.[key] ?? DEFAULT_VARIANTS[key] ?? null : null);
+function applyVariant(c, key) {
+  const v = variantOf(c, key);
+  if (!v) return c;
+  c.event = { ...c.event };
+  for (const [k, val] of Object.entries(v.event || {})) if (val != null && String(val).trim() !== '') c.event[k] = String(val).trim() === '-' ? '' : val; // "-" = bỏ trống ô này ở phiên bản
+  if (v.groomFirst) c.couple = Object.fromEntries(Object.entries(c.couple || {}).map(([k, val]) => [k.replace(/^(bride|groom)/, s => (s === 'bride' ? 'groom' : 'bride')), val]));
+  return c;
+}
+
+let GUEST = '', VARIANT = '';
 async function init() {
   const code = new URLSearchParams(location.search).get('t') || '';
   const guestP = /^[A-Za-z0-9]{5}$/.test(code)
     ? fetch('/api/guest?t=' + code, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null) : null;
   const c = await fetch('/api/content', { cache: 'no-store' }).then(r => r.json());
-  GUEST = String((await guestP)?.name || '').trim().slice(0, 120);
+  const g = await guestP;
+  GUEST = String(g?.name || '').trim().slice(0, 120);
+  // phiên bản: theo đường dẫn (/v) trước, rồi tới phiên bản đã gán cho khách trong link /?t=MÃ
+  const pathKey = /^\/([a-z0-9-]{1,20})\/?$/.exec(location.pathname)?.[1];
+  VARIANT = [pathKey, g?.variant].find(k => variantOf(c, k)) || '';
+  applyVariant(c, VARIANT);
   window.CONTENT = c;
 
   LANG = pickLang(c);
@@ -430,6 +449,7 @@ function setupRsvp(c) {
     data.veg = data.attending !== 'no' && data.diet === 'veg' ? (parseInt(f.guests.value, 10) > 1 ? +data.vegCount : 1) : 0;
     delete data.diet; delete data.vegCount; data.pub = f.pub.checked ? 1 : 0;
     if (data.attending === 'no') data.guests = 0;
+    data.variant = VARIANT; // tiệc nào (bản gốc / nhà trai…) — để đếm khách riêng cho từng tiệc
     const btn = $('button', f); btn.disabled = true; msg.textContent = ui('sending');
     try {
       const r = await fetch('/api/rsvp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });

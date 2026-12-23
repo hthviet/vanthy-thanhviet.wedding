@@ -1,5 +1,5 @@
 // Thiệp cưới trên Cloudflare Workers
-//  - Tệp tĩnh (dist/) do Workers Static Assets phục vụ; Worker chỉ chạy cho /api/* và /uploads/*
+//  - Tệp tĩnh (dist/) do Workers Static Assets phục vụ; Worker chạy trước cho /api/*, /uploads/*, trang thiệp / và các phiên bản (/v) — xem run_worker_first
 //  - D1 (DB): nội dung thiệp, mật khẩu, danh sách RSVP, phiên đăng nhập
 //  - KV (FILES): ảnh/nhạc/video tải lên từ trang quản trị (tối đa 24MB mỗi tệp)
 import DEFAULT_CONTENT from '../data/content.default.json';
@@ -31,6 +31,22 @@ function newCode(taken) {
 }
 const cleanName = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
 const cleanSide = v => (['bride', 'groom'].includes(v) ? v : '');
+// phiên bản thiệp (content.variants[khoá], vd. "v" = tiệc nhà trai ở /v). '' = bản gốc
+const VARIANT_RE = /^[a-z0-9-]{1,20}$/;
+const cleanVariant = v => (VARIANT_RE.test(String(v ?? '')) ? String(v) : '');
+// phiên bản có sẵn (chưa lưu gì trong quản trị vẫn mở được): /v = tiệc nhà trai, nhà trai đứng trước
+const DEFAULT_VARIANTS = { v: { groomFirst: true } };
+const variantOf = (c, key) => (key ? c?.variants?.[key] ?? DEFAULT_VARIANTS[key] ?? null : null);
+// ghép phiên bản vào nội dung: event.* ghi đè (ô để trống = dùng bản gốc); groomFirst → đảo mọi khoá couple.bride* ↔ couple.groom*
+function applyVariant(c, key) {
+  const v = variantOf(c, key);
+  if (!v) return c;
+  const event = { ...c.event };
+  for (const [k, val] of Object.entries(v.event || {})) if (val != null && String(val).trim() !== '') event[k] = String(val).trim() === '-' ? '' : val; // "-" = bỏ trống ô này ở phiên bản
+  let couple = c.couple || {};
+  if (v.groomFirst) couple = Object.fromEntries(Object.entries(couple).map(([k, val]) => [k.replace(/^(bride|groom)/, s => (s === 'bride' ? 'groom' : 'bride')), val]));
+  return { ...c, event, couple };
+}
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 async function pbkdf2(pw, salt, iter = PBKDF2_ITER) {
@@ -59,7 +75,7 @@ function ogBlock(c, guest, origin, search) {
     `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="${e(title)}">`,
     `<meta property="og:locale" content="vi_VN">`,
-    `<meta property="og:url" content="${e(origin + '/' + search)}">`,
+    `<meta property="og:url" content="${e(origin + search)}">`,
     `<meta property="og:title" content="${e(title)}">`,
     `<meta property="og:description" content="${e(desc)}">`,
     `<meta property="og:image" content="${e(img)}">`,
@@ -70,14 +86,15 @@ function ogBlock(c, guest, origin, search) {
 }
 const injectOg = (html, block) => html.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '<!--og-->\n  ' + block + '\n  <!--/og-->');
 
-async function serveIndex(req, env, url) {
-  const res = await env.ASSETS.fetch(req);
+// trang thiệp: / (bản gốc) hoặc /khoá (phiên bản, vd. /v). Khách có link /?t=MÃ thì xem phiên bản đã gán cho khách.
+async function serveIndex(req, env, url, pathKey = '') {
+  const res = await env.ASSETS.fetch(new Request(new URL('/', url), req));
   if (req.method !== 'GET' || !res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
   const c = (await kvGet(env, 'content').catch(() => null)) || DEFAULT_CONTENT;
   const t = url.searchParams.get('t') || '';
-  const g = CODE_RE.test(t) ? await env.DB.prepare('SELECT name FROM guests WHERE code = ?').bind(t).first().catch(() => null) : null;
-  const search = CODE_RE.test(t) ? '?t=' + t : '';
-  const html = injectOg(await res.text(), ogBlock(c, g?.name ? String(g.name).trim().slice(0, 120) : '', url.origin, search));
+  const g = CODE_RE.test(t) ? await env.DB.prepare('SELECT name, variant FROM guests WHERE code = ?').bind(t).first().catch(() => null) : null;
+  const search = (pathKey ? '/' + pathKey : '/') + (CODE_RE.test(t) ? '?t=' + t : '');
+  const html = injectOg(await res.text(), ogBlock(applyVariant(c, pathKey || g?.variant), g?.name ? String(g.name).trim().slice(0, 120) : '', url.origin, search));
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
 }
 
@@ -111,18 +128,18 @@ async function api(req, env, url) {
     const b = await readJson(req);
     const name = String(b.name || '').trim().slice(0, 120);
     if (!name) return json({ error: 'Vui lòng nhập họ tên' }, 400);
-    await env.DB.prepare('INSERT INTO rsvp (id, name, phone, attending, guests, side, veg, pub, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(
+    await env.DB.prepare('INSERT INTO rsvp (id, name, phone, attending, guests, side, veg, pub, message, variant, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(
       randHex(6), name, String(b.phone || '').trim().slice(0, 40), b.attending === 'no' ? 'no' : 'yes',
       Math.max(0, Math.min(20, parseInt(b.guests, 10) || 0)), ['bride', 'groom'].includes(b.side) ? b.side : '',
-      Math.max(0, Math.min(20, parseInt(b.veg, 10) || 0)), b.pub ? 1 : 0, String(b.message || '').trim().slice(0, 1000), new Date().toISOString()).run();
+      Math.max(0, Math.min(20, parseInt(b.veg, 10) || 0)), b.pub ? 1 : 0, String(b.message || '').trim().slice(0, 1000), cleanVariant(b.variant), new Date().toISOString()).run();
     return json({ ok: true });
   }
 
   // tên khách theo mã trong link (/?t=Ab3xZ) — chỉ trả về tên, không lộ danh sách
   if (p === '/api/guest' && m === 'GET') {
     const t = url.searchParams.get('t') || '';
-    const g = CODE_RE.test(t) && await env.DB.prepare('SELECT name FROM guests WHERE code = ?').bind(t).first();
-    return g ? json({ name: g.name }) : json({ error: 'Không tìm thấy' }, 404);
+    const g = CODE_RE.test(t) && await env.DB.prepare('SELECT name, variant FROM guests WHERE code = ?').bind(t).first();
+    return g ? json({ name: g.name, variant: g.variant || '' }) : json({ error: 'Không tìm thấy' }, 404);
   }
 
   if (p === '/api/login' && m === 'POST') {
@@ -200,7 +217,7 @@ async function api(req, env, url) {
       return json({ ok: true });
     }
     if (sub === 'rsvp' && m === 'GET') {
-      const r = await env.DB.prepare('SELECT id, name, phone, attending, guests, side, veg, pub, message, created_at AS createdAt FROM rsvp ORDER BY created_at').all();
+      const r = await env.DB.prepare('SELECT id, name, phone, attending, guests, side, veg, pub, message, variant, created_at AS createdAt FROM rsvp ORDER BY created_at').all();
       return json(r.results);
     }
     if (sub.startsWith('rsvp/') && m === 'PUT') { // ẩn / hiện lời chúc
@@ -214,24 +231,24 @@ async function api(req, env, url) {
     }
     // --- khách mời ---
     if (sub === 'guests' && m === 'GET') {
-      const r = await env.DB.prepare('SELECT code, name, side, created_at AS createdAt FROM guests ORDER BY created_at, rowid').all();
+      const r = await env.DB.prepare('SELECT code, name, side, variant, created_at AS createdAt FROM guests ORDER BY created_at, rowid').all();
       return json(r.results);
     }
-    if (sub === 'guests' && m === 'POST') { // thêm nhiều khách: { names: [...], side }
+    if (sub === 'guests' && m === 'POST') { // thêm nhiều khách: { names: [...], side, variant }
       const b = await readJson(req);
       const names = (Array.isArray(b.names) ? b.names : []).map(cleanName).filter(Boolean).slice(0, 2000);
       if (!names.length) return json({ error: 'Chưa nhập tên khách nào' }, 400);
       const taken = new Set((await env.DB.prepare('SELECT code FROM guests').all()).results.map(r => r.code));
-      const now = new Date().toISOString(), side = cleanSide(b.side);
-      const added = names.map(name => ({ code: newCode(taken), name, side, createdAt: now }));
-      const st = env.DB.prepare('INSERT INTO guests (code, name, side, created_at) VALUES (?, ?, ?, ?)');
-      for (let i = 0; i < added.length; i += 100) await env.DB.batch(added.slice(i, i + 100).map(g => st.bind(g.code, g.name, g.side, g.createdAt)));
+      const now = new Date().toISOString(), side = cleanSide(b.side), variant = cleanVariant(b.variant);
+      const added = names.map(name => ({ code: newCode(taken), name, side, variant, createdAt: now }));
+      const st = env.DB.prepare('INSERT INTO guests (code, name, side, variant, created_at) VALUES (?, ?, ?, ?, ?)');
+      for (let i = 0; i < added.length; i += 100) await env.DB.batch(added.slice(i, i + 100).map(g => st.bind(g.code, g.name, g.side, g.variant, g.createdAt)));
       return json({ ok: true, added });
     }
     if (sub.startsWith('guests/') && m === 'PUT') {
       const b = await readJson(req), name = cleanName(b.name);
       if (!name) return json({ error: 'Tên không được để trống' }, 400);
-      await env.DB.prepare('UPDATE guests SET name = ?, side = ? WHERE code = ?').bind(name, cleanSide(b.side), sub.slice(7)).run();
+      await env.DB.prepare('UPDATE guests SET name = ?, side = ?, variant = ? WHERE code = ?').bind(name, cleanSide(b.side), cleanVariant(b.variant), sub.slice(7)).run();
       return json({ ok: true });
     }
     if (sub.startsWith('guests/') && m === 'DELETE') {
@@ -336,6 +353,12 @@ export default {
         return await serveUpload(req, env, url);
       }
       if (url.pathname === '/') return await serveIndex(req, env, url);
+      // /khoá phiên bản (vd. /v) — chỉ khi khoá có trong content.variants; /v/ → /v (đường dẫn tương đối của ảnh vẫn đúng)
+      const vm = /^\/([a-z0-9-]{1,20})(\/?)$/.exec(url.pathname);
+      if (vm && (req.method === 'GET' || req.method === 'HEAD')) {
+        const c = (await kvGet(env, 'content').catch(() => null)) || DEFAULT_CONTENT;
+        if (variantOf(c, vm[1])) return vm[2] ? Response.redirect(`${url.origin}/${vm[1]}${url.search}`, 301) : await serveIndex(req, env, url, vm[1]);
+      }
       return env.ASSETS.fetch(req);
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, err.status);

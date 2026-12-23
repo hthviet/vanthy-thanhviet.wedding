@@ -54,6 +54,21 @@ function newCode(taken) {
 }
 const cleanName = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
 const cleanSide = v => (['bride', 'groom'].includes(v) ? v : '');
+// phiên bản thiệp (content.variants[khoá], vd. "v" = tiệc nhà trai ở /v). '' = bản gốc — giống worker/index.js
+const VARIANT_RE = /^[a-z0-9-]{1,20}$/;
+const cleanVariant = v => (VARIANT_RE.test(String(v ?? '')) ? String(v) : '');
+// phiên bản có sẵn (chưa lưu gì trong quản trị vẫn mở được): /v = tiệc nhà trai, nhà trai đứng trước
+const DEFAULT_VARIANTS = { v: { groomFirst: true } };
+const variantOf = (c, key) => (key ? c?.variants?.[key] ?? DEFAULT_VARIANTS[key] ?? null : null);
+function applyVariant(c, key) {
+  const v = variantOf(c, key);
+  if (!v) return c;
+  const event = { ...c.event };
+  for (const [k, val] of Object.entries(v.event || {})) if (val != null && String(val).trim() !== '') event[k] = String(val).trim() === '-' ? '' : val; // "-" = bỏ trống ô này ở phiên bản
+  let couple = c.couple || {};
+  if (v.groomFirst) couple = Object.fromEntries(Object.entries(couple).map(([k, val]) => [k.replace(/^(bride|groom)/, s => (s === 'bride' ? 'groom' : 'bride')), val]));
+  return { ...c, event, couple };
+}
 
 const sessions = new Map(); // token -> hạn dùng
 const SESSION_MS = 7 * 24 * 3600 * 1000;
@@ -87,7 +102,7 @@ function ogBlock(c, guest, origin, search) {
     `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="${e(title)}">`,
     `<meta property="og:locale" content="vi_VN">`,
-    `<meta property="og:url" content="${e(origin + '/' + search)}">`,
+    `<meta property="og:url" content="${e(origin + search)}">`,
     `<meta property="og:title" content="${e(title)}">`,
     `<meta property="og:description" content="${e(desc)}">`,
     `<meta property="og:image" content="${e(img)}">`,
@@ -207,6 +222,7 @@ async function handle(req, res) {
       veg: Math.max(0, Math.min(20, parseInt(b.veg, 10) || 0)), // số suất ăn chay
       pub: b.pub ? 1 : 0, // đồng ý hiện lời chúc ở cuối thiệp
       message: String(b.message || '').trim().slice(0, 1000),
+      variant: cleanVariant(b.variant), // phiên bản thiệp khách đã xem ('' = bản gốc)
       createdAt: new Date().toISOString(),
     };
     const list = readJSON(RSVP_FILE, []);
@@ -219,7 +235,7 @@ async function handle(req, res) {
   if (p === '/api/guest' && m === 'GET') {
     const t = url.searchParams.get('t') || '';
     const g = CODE_RE.test(t) && readJSON(GUESTS_FILE, []).find(x => x.code === t);
-    return g ? send(res, 200, { name: g.name }) : send(res, 404, { error: 'Không tìm thấy' });
+    return g ? send(res, 200, { name: g.name, variant: g.variant || '' }) : send(res, 404, { error: 'Không tìm thấy' });
   }
 
   if (p === '/api/login' && m === 'POST') {
@@ -297,19 +313,19 @@ async function handle(req, res) {
     }
     // --- khách mời ---
     if (sub === 'guests' && m === 'GET') return send(res, 200, readJSON(GUESTS_FILE, []));
-    if (sub === 'guests' && m === 'POST') { // thêm nhiều khách: { names: [...], side }
+    if (sub === 'guests' && m === 'POST') { // thêm nhiều khách: { names: [...], side, variant }
       const b = await readBody(req);
       const names = (Array.isArray(b.names) ? b.names : []).map(cleanName).filter(Boolean).slice(0, 2000);
       if (!names.length) return send(res, 400, { error: 'Chưa nhập tên khách nào' });
       const list = readJSON(GUESTS_FILE, []), taken = new Set(list.map(g => g.code)), now = new Date().toISOString();
-      const added = names.map(name => ({ code: newCode(taken), name, side: cleanSide(b.side), createdAt: now }));
+      const added = names.map(name => ({ code: newCode(taken), name, side: cleanSide(b.side), variant: cleanVariant(b.variant), createdAt: now }));
       writeJSON(GUESTS_FILE, [...list, ...added]);
       return send(res, 200, { ok: true, added });
     }
     if (sub.startsWith('guests/') && m === 'PUT') {
       const code = sub.slice(7), b = await readBody(req), name = cleanName(b.name);
       if (!name) return send(res, 400, { error: 'Tên không được để trống' });
-      writeJSON(GUESTS_FILE, readJSON(GUESTS_FILE, []).map(g => (g.code === code ? { ...g, name, side: cleanSide(b.side) } : g)));
+      writeJSON(GUESTS_FILE, readJSON(GUESTS_FILE, []).map(g => (g.code === code ? { ...g, name, side: cleanSide(b.side), variant: cleanVariant(b.variant) } : g)));
       return send(res, 200, { ok: true });
     }
     if (sub.startsWith('guests/') && m === 'DELETE') {
@@ -331,11 +347,17 @@ async function handle(req, res) {
   // --- tệp tĩnh ---
   if (m !== 'GET' && m !== 'HEAD') return send(res, 405, 'Method not allowed');
   if (p.startsWith('/uploads/')) return serveStatic(res, UPLOADS, p.slice('/uploads/'.length));
-  if (p === '/' || p === '/index.html') {
+  // trang thiệp: / (bản gốc) hoặc /khoá phiên bản (vd. /v, chỉ khi có trong content.variants). Khách /?t=MÃ xem phiên bản đã gán.
+  const vm = /^\/([a-z0-9-]{1,20})(\/?)$/.exec(p);
+  const content = p === '/' || p === '/index.html' || vm ? readJSON(CONTENT_FILE, {}) : null;
+  const pathKey = vm && variantOf(content, vm[1]) ? vm[1] : '';
+  if (pathKey && vm[2]) { res.writeHead(301, { Location: `/${pathKey}${url.search}` }); return res.end(); }
+  if (p === '/' || p === '/index.html' || pathKey) {
     const t = url.searchParams.get('t') || '';
     const g = CODE_RE.test(t) ? readJSON(GUESTS_FILE, []).find(x => x.code === t) : null;
     const origin = (req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host;
-    const html = injectOg(fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'), ogBlock(readJSON(CONTENT_FILE, {}), g ? String(g.name).trim().slice(0, 120) : '', origin, g || CODE_RE.test(t) ? '?t=' + t : ''));
+    const search = (pathKey ? '/' + pathKey : '/') + (CODE_RE.test(t) ? '?t=' + t : '');
+    const html = injectOg(fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'), ogBlock(applyVariant(content, pathKey || g?.variant), g ? String(g.name).trim().slice(0, 120) : '', origin, search));
     return send(res, 200, m === 'HEAD' ? '' : html, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
   }
   if (p === '/admin' || p === '/admin/') return serveStatic(res, PUBLIC, 'admin.html');

@@ -154,3 +154,6 @@ th{background:#faf8f2;font-size:11px;text-transform:uppercase;letter-spacing:.06
 .iv-pager{display:flex;gap:6px;justify-content:center;align-items:center;margin:16px 0}
 .iv-pager .btn.on{background:var(--sage);border-color:var(--sage);color:#fff}
 .iv-gap{color:var(--muted);padding:0 4px}
+
+/* chữ phụ mờ (ghi chú cạnh ô nhập, nhãn chọn phiên bản) */
+.muted{color:var(--muted);font-size:12px}

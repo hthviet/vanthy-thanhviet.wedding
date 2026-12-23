@@ -7,6 +7,12 @@ const set = (o, p, v) => { const ks = p.split('.'); let t = o; ks.slice(0, -1).f
 const ICONS = window.WEDDING_ICONS || {};
 const ICON_NAMES = { church: 'Nhà thờ / Lễ', rings: 'Nhẫn cưới', glass: 'Ly rượu', camera: 'Máy ảnh', cake: 'Bánh cưới', dinner: 'Tiệc / Ăn tối', music: 'Âm nhạc', car: 'Xe / Đón khách', heart: 'Trái tim', flower: 'Hoa' };
 
+// phiên bản thiệp: '' = bản gốc (/), 'v' = tiệc nhà trai (/v). Khách mời được gán 1 phiên bản; phản hồi RSVP ghi lại phiên bản khách đã xem.
+const VARIANT_NAME = { '': 'Bản gốc', v: 'Nhà trai (/v)' };
+const variantName = k => VARIANT_NAME[k || ''] ?? k;
+const variantOptions = (sel = '') => Object.entries(VARIANT_NAME).map(([k, t]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const vp = p => `variants.v.${p}`;
+
 let state = null;
 let dirty = false;
 let current = 'images';
@@ -114,6 +120,12 @@ const PAGES = [
     { title: 'Địa điểm', fields: [['event.venueMain', 'Tên nhà hàng (chữ lớn, vd. White Palace)'], ['event.venueHall', 'Sảnh (vd. Sảnh Nora 2)'], ['event.venueAddress', 'Địa chỉ'], ['event.mapUrl', 'Link Google Maps', 'url'], ['event.venueName', 'Tên địa điểm ngắn (đầu trang, chân trang)']] },
     { title: 'Liên hệ', fields: [['event.contactEmail', 'Email'], ['event.contactPhone', 'Số điện thoại']] },
   ] },
+  { id: 'variant', title: 'Bản nhà trai (/v)', after: decorateVariant, groups: [
+    { title: 'Bản nhà trai — mở ở đường dẫn /v', hint: 'Dùng chung toàn bộ nội dung với bản gốc (ảnh, lời chào, album, nhạc…), chỉ khác các ô ở trang này. Ô để trống = dùng giá trị của bản gốc (hiện mờ trong ô). Muốn bỏ hẳn một dòng ở bản nhà trai (vd. không có Sảnh vì tổ chức tại tư gia) thì gõ dấu - vào ô đó. Khách được gán phiên bản “Nhà trai” ở trang Link khách mời sẽ tự mở bản này qua link riêng /?t=MÃ.',
+      fields: [[vp('groomFirst'), 'Nhà trai đứng trước: tên chú rể trước, cột Nhà trai bên trái, chữ lồng đảo lại', 'checkbox']] },
+    { title: 'Thời gian', fields: [[vp('event.datetime'), 'Ngày giờ (đồng hồ đếm ngược + thứ/ngày/tháng/giờ trên thiệp)', 'datetime'], [vp('event.dateText'), 'Ngày hiển thị (đầu trang, chân trang)'], [vp('event.lunarText'), 'Ngày âm lịch']] },
+    { title: 'Địa điểm', fields: [[vp('event.venueMain'), 'Tên nhà hàng (chữ lớn)'], [vp('event.venueHall'), 'Sảnh'], [vp('event.venueAddress'), 'Địa chỉ'], [vp('event.mapUrl'), 'Link Google Maps', 'url'], [vp('event.venueName'), 'Tên địa điểm ngắn (đầu trang, chân trang)']] },
+  ] },
   { id: 'texts', title: 'Lời chào & Chuyện tình', groups: [
     { title: 'Màn hình mở thiệp', hint: 'Khách bấm nút để mở thiệp — đây cũng là lúc nhạc nền bắt đầu phát (trình duyệt chỉ cho phát nhạc sau một cú chạm).',
       fields: [['opener.enabled', 'Hiện màn hình mở thiệp', 'checkbox'], ['opener.eyebrow', 'Dòng chữ nhỏ trên tên'], ['opener.button', 'Chữ trên nút']] },
@@ -155,6 +167,17 @@ const PAGES = [
   { id: 'guests', title: 'Khách xác nhận', render: renderGuests, noSave: true },
   { id: 'account', title: 'Tài khoản', render: renderAccount, noSave: true },
 ];
+
+// ---------- trang Bản nhà trai: ô trống hiện mờ giá trị bản gốc + nút xem thử ----------
+function decorateVariant() {
+  $$('#page [data-path^="variants.v.event."]').forEach(el => {
+    const base = String(get(state, el.dataset.path.slice('variants.v.'.length)) ?? '').replace(/\s+/g, ' ').trim();
+    if (el.type === 'datetime-local') el.insertAdjacentHTML('afterend', `<small class="muted">Bản gốc: ${esc(base.replace('T', ' ') || '—')} — xoá trắng ô để dùng lại ngày giờ bản gốc</small>`);
+    else el.placeholder = base ? `Bản gốc: ${base}  (gõ - để bỏ trống)` : '';
+  });
+  $('#page').insertAdjacentHTML('afterbegin', `<p class="row" style="margin-bottom:14px"><a class="btn" href="/v" target="_blank" rel="noopener">Xem bản nhà trai ↗</a> <button class="btn" id="cpV">⧉ Sao chép link ${esc(location.origin)}/v</button> <span class="muted">Nhớ bấm <b>Lưu thay đổi</b> trước khi xem thử.</span></p>`);
+  $('#cpV').onclick = async () => { await copyText(location.origin + '/v'); toast('Đã sao chép link bản nhà trai'); };
+}
 
 // ---------- render chung ----------
 function fieldHTML(path, label, type = 'text') {
@@ -413,10 +436,14 @@ function renderMusic() {
 }
 
 // ---------- trang Khách ----------
+let rsvpVar = 'all'; // lọc phản hồi theo phiên bản (tiệc)
 async function renderGuests() {
   $('#page').innerHTML = '<p>Đang tải…</p>';
-  const list = await api('/api/admin/rsvp');
+  const all = await api('/api/admin/rsvp');
+  const list = rsvpVar === 'all' ? all : all.filter(r => (r.variant || '') === rsvpVar);
   const yes = list.filter(r => r.attending === 'yes');
+  // mỗi tiệc đặt bàn riêng → đếm khách & suất chay theo từng phiên bản
+  const perVar = Object.keys(VARIANT_NAME).map(k => { const ys = all.filter(r => r.attending === 'yes' && (r.variant || '') === k); return `<div class="stat"><b>${ys.reduce((s, r) => s + (r.guests || 1), 0)}</b><span>Khách · ${esc(variantName(k))}${ys.some(r => r.veg) ? ` · ${ys.reduce((s, r) => s + (r.veg || 0), 0)} chay` : ''}</span></div>`; }).join('');
   const side = { bride: 'Nhà gái', groom: 'Nhà trai', '': '—' };
   const vegText = r => !r.veg ? '—' : r.veg >= r.guests ? (r.guests > 1 ? `Cả ${r.guests} người` : 'Có') : `${r.veg} suất`;
   $('#page').innerHTML = `
@@ -427,13 +454,16 @@ async function renderGuests() {
       <div class="stat"><b>${yes.reduce((s, r) => s + (r.veg || 0), 0)}</b><span>Suất ăn chay</span></div>
       <div class="stat"><b>${list.length - yes.length}</b><span>Không tham dự</span></div>
     </div>
-    <p style="margin-bottom:12px"><button class="btn" id="csv">⤓ Xuất Excel (CSV)</button> <button class="btn" id="reload">↻ Tải lại</button></p>
-    <div style="overflow:auto"><table><thead><tr><th>Thời gian</th><th>Họ tên</th><th>SĐT</th><th>Tham dự</th><th>Số người</th><th>Ăn chay</th><th>Khách của</th><th>Lời chúc</th><th></th></tr></thead><tbody>
+    <div class="stats">${perVar}</div>
+    <p style="margin-bottom:12px"><select id="rsvpVar" class="inp" style="width:auto"><option value="all">Mọi tiệc</option>${variantOptions('all')}</select> <button class="btn" id="csv">⤓ Xuất Excel (CSV)</button> <button class="btn" id="reload">↻ Tải lại</button></p>
+    <div style="overflow:auto"><table><thead><tr><th>Thời gian</th><th>Họ tên</th><th>SĐT</th><th>Tham dự</th><th>Số người</th><th>Ăn chay</th><th>Khách của</th><th>Tiệc</th><th>Lời chúc</th><th></th></tr></thead><tbody>
     ${list.slice().reverse().map(r => `<tr><td>${new Date(r.createdAt).toLocaleString('vi-VN')}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.phone)}</td>
-      <td><span class="tag ${r.attending}">${r.attending === 'yes' ? 'Có' : 'Không'}</span></td><td>${r.guests}</td><td>${vegText(r)}</td><td>${side[r.side || '']}</td>
-      <td style="max-width:320px;white-space:pre-line">${esc(r.message)}${r.message ? `<br><button class="btn sm wish-tg ${r.pub ? 'on' : ''}" data-pub="${r.id}" data-v="${r.pub ? 0 : 1}" title="Bấm để ${r.pub ? 'ẩn' : 'hiện'}">${r.pub ? '👁 Đang hiện trên thiệp' : '🚫 Đang ẩn'}</button>` : ''}</td><td><button class="btn sm danger" data-id="${r.id}">Xoá</button></td></tr>`).join('') || '<tr><td colspan="9" style="text-align:center;color:#999;padding:30px">Chưa có phản hồi nào</td></tr>'}
+      <td><span class="tag ${r.attending}">${r.attending === 'yes' ? 'Có' : 'Không'}</span></td><td>${r.guests}</td><td>${vegText(r)}</td><td>${side[r.side || '']}</td><td>${esc(variantName(r.variant))}</td>
+      <td style="max-width:320px;white-space:pre-line">${esc(r.message)}${r.message ? `<br><button class="btn sm wish-tg ${r.pub ? 'on' : ''}" data-pub="${r.id}" data-v="${r.pub ? 0 : 1}" title="Bấm để ${r.pub ? 'ẩn' : 'hiện'}">${r.pub ? '👁 Đang hiện trên thiệp' : '🚫 Đang ẩn'}</button>` : ''}</td><td><button class="btn sm danger" data-id="${r.id}">Xoá</button></td></tr>`).join('') || '<tr><td colspan="10" style="text-align:center;color:#999;padding:30px">Chưa có phản hồi nào</td></tr>'}
     </tbody></table></div>`;
   $('#reload').onclick = renderGuests;
+  $('#rsvpVar').value = rsvpVar;
+  $('#rsvpVar').onchange = e => { rsvpVar = e.target.value; renderGuests(); };
   $$('[data-pub]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     try { await api('/api/admin/rsvp/' + b.dataset.pub, { method: 'PUT', body: JSON.stringify({ pub: +b.dataset.v }) }); toast(+b.dataset.v ? 'Lời chúc đã hiện trên thiệp' : 'Đã ẩn lời chúc'); renderGuests(); }
@@ -441,8 +471,8 @@ async function renderGuests() {
   });
   $('#csv').onclick = () => {
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Thời gian', 'Họ tên', 'SĐT', 'Tham dự', 'Số người', 'Suất chay', 'Khách của', 'Lời chúc', 'Hiện trên thiệp'],
-      ...list.map(r => [new Date(r.createdAt).toLocaleString('vi-VN'), r.name, r.phone, r.attending === 'yes' ? 'Có' : 'Không', r.guests, r.veg || 0, side[r.side || ''], r.message, r.pub ? 'Có' : 'Không'])];
+    const rows = [['Thời gian', 'Họ tên', 'SĐT', 'Tham dự', 'Số người', 'Suất chay', 'Khách của', 'Tiệc', 'Lời chúc', 'Hiện trên thiệp'],
+      ...list.map(r => [new Date(r.createdAt).toLocaleString('vi-VN'), r.name, r.phone, r.attending === 'yes' ? 'Có' : 'Không', r.guests, r.veg || 0, side[r.side || ''], variantName(r.variant), r.message, r.pub ? 'Có' : 'Không'])];
     const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'danh-sach-khach.csv'; a.click();
   };
@@ -454,7 +484,7 @@ async function renderGuests() {
 }
 
 // ---------- trang Link khách mời: mỗi khách 1 mã 5 ký tự → link /?t=MÃ ----------
-const inv = { list: [], q: '', side: 'all', page: 1, size: 20 };
+const inv = { list: [], q: '', side: 'all', variant: 'all', page: 1, size: 20 };
 const SIDE_NAME = { bride: 'Nhà gái', groom: 'Nhà trai', '': '—' };
 const inviteUrl = code => `${location.origin}/?t=${code}`;
 async function copyText(t) {
@@ -470,23 +500,25 @@ async function renderInvites() {
       <p class="hint">Mỗi dòng 1 khách (vd. <i>Anh Nam và Chị Lan</i>). Mỗi khách được tạo 1 mã ngẫu nhiên 5 ký tự (chữ hoa, chữ thường, số) và 1 link riêng — mở link, thiệp hiện “Trân trọng kính mời” + tên khách.</p>
       <div class="field"><textarea id="ivNames" rows="4" placeholder="Anh Nguyễn Văn Nam và Gia đình&#10;Chị Trần Thị Lan&#10;…"></textarea></div>
       <div class="iv-add"><select id="ivSide"><option value="">Khách của: —</option><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option></select>
+        <label class="muted">Mở phiên bản <select id="ivVariant">${variantOptions()}</select></label>
         <button class="btn primary" id="ivAdd">＋ Tạo link</button></div>
     </section>
     <div class="iv-tools">
       <input type="search" id="ivQ" placeholder="Tìm theo tên hoặc mã…" value="${esc(inv.q)}">
       <select id="ivFSide"><option value="all">Tất cả</option><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option><option value="">Chưa chọn</option></select>
+      <select id="ivFVar"><option value="all">Mọi phiên bản</option>${variantOptions('all')}</select>
       <select id="ivSize">${[10, 20, 50, 100].map(n => `<option value="${n}" ${n === inv.size ? 'selected' : ''}>${n} / trang</option>`).join('')}</select>
       <span class="iv-count" id="ivCount"></span>
       <button class="btn" id="ivCsv">⤓ Xuất CSV</button>
     </div>
-    <div style="overflow:auto"><table class="iv-table"><thead><tr><th>#</th><th>Tên khách mời</th><th>Khách của</th><th>Mã</th><th>Link</th><th></th></tr></thead><tbody id="ivBody"></tbody></table></div>
+    <div style="overflow:auto"><table class="iv-table"><thead><tr><th>#</th><th>Tên khách mời</th><th>Khách của</th><th>Phiên bản</th><th>Mã</th><th>Link</th><th></th></tr></thead><tbody id="ivBody"></tbody></table></div>
     <div class="iv-pager" id="ivPager"></div>`;
   $('#ivFSide').value = inv.side;
   const filtered = () => {
     const q = inv.q.trim().toLowerCase();
     const fold = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
     const fq = fold(q);
-    return inv.list.filter(g => (inv.side === 'all' || (g.side || '') === inv.side) && (!q || fold(g.name).includes(fq) || g.code.toLowerCase().includes(q)));
+    return inv.list.filter(g => (inv.side === 'all' || (g.side || '') === inv.side) && (inv.variant === 'all' || (g.variant || '') === inv.variant) && (!q || fold(g.name).includes(fq) || g.code.toLowerCase().includes(q)));
   };
   const draw = () => {
     const rows = filtered(), pages = Math.max(1, Math.ceil(rows.length / inv.size));
@@ -494,10 +526,10 @@ async function renderInvites() {
     const start = (inv.page - 1) * inv.size;
     $('#ivCount').textContent = `${rows.length} / ${inv.list.length} khách`;
     $('#ivBody').innerHTML = rows.slice(start, start + inv.size).map((g, i) => `<tr data-code="${g.code}">
-      <td class="muted">${start + i + 1}</td><td><b>${esc(g.name)}</b></td><td>${SIDE_NAME[g.side || '']}</td>
+      <td class="muted">${start + i + 1}</td><td><b>${esc(g.name)}</b></td><td>${SIDE_NAME[g.side || '']}</td><td>${esc(variantName(g.variant))}</td>
       <td><code>${g.code}</code></td><td><a href="${esc(inviteUrl(g.code))}" target="_blank" rel="noopener" class="iv-url">${esc(inviteUrl(g.code))}</a></td>
       <td class="iv-act"><button class="btn sm" data-act="copy">⧉ Sao chép</button> <button class="btn sm" data-act="edit">Sửa</button> <button class="btn sm danger" data-act="del">Xoá</button></td></tr>`).join('')
-      || `<tr><td colspan="6" style="text-align:center;color:#999;padding:30px">${inv.list.length ? 'Không có khách nào khớp bộ lọc' : 'Chưa có khách mời nào — thêm ở ô phía trên'}</td></tr>`;
+      || `<tr><td colspan="7" style="text-align:center;color:#999;padding:30px">${inv.list.length ? 'Không có khách nào khớp bộ lọc' : 'Chưa có khách mời nào — thêm ở ô phía trên'}</td></tr>`;
     // phân trang: đầu, trước, các số quanh trang hiện tại, sau, cuối
     const nums = [...new Set([1, inv.page - 2, inv.page - 1, inv.page, inv.page + 1, inv.page + 2, pages])].filter(n => n >= 1 && n <= pages).sort((a, b) => a - b);
     let html = `<button class="btn sm" data-pg="${inv.page - 1}" ${inv.page === 1 ? 'disabled' : ''}>‹</button>`, prev = 0;
@@ -508,6 +540,10 @@ async function renderInvites() {
   draw();
   $('#ivQ').oninput = e => { inv.q = e.target.value; inv.page = 1; draw(); };
   $('#ivFSide').onchange = e => { inv.side = e.target.value; inv.page = 1; draw(); };
+  $('#ivFVar').value = inv.variant;
+  $('#ivFVar').onchange = e => { inv.variant = e.target.value; inv.page = 1; draw(); };
+  // gợi ý: khách nhà trai → mở bản nhà trai (vẫn đổi được trước khi bấm Tạo link)
+  $('#ivSide').onchange = e => { $('#ivVariant').value = e.target.value === 'groom' ? 'v' : ''; };
   $('#ivSize').onchange = e => { inv.size = +e.target.value; inv.page = 1; draw(); };
   $('#ivPager').onclick = e => { const b = e.target.closest('[data-pg]'); if (b && !b.disabled) { inv.page = +b.dataset.pg; draw(); } };
   $('#ivAdd').onclick = async () => {
@@ -515,9 +551,9 @@ async function renderInvites() {
     if (!names.length) return toast('Nhập ít nhất 1 tên khách', true);
     $('#ivAdd').disabled = true;
     try {
-      const r = await api('/api/admin/guests', { method: 'POST', body: JSON.stringify({ names, side: $('#ivSide').value }) });
+      const r = await api('/api/admin/guests', { method: 'POST', body: JSON.stringify({ names, side: $('#ivSide').value, variant: $('#ivVariant').value }) });
       inv.list.push(...r.added); $('#ivNames').value = '';
-      inv.q = ''; inv.side = 'all'; $('#ivQ').value = ''; $('#ivFSide').value = 'all';
+      inv.q = ''; inv.side = 'all'; inv.variant = 'all'; $('#ivQ').value = ''; $('#ivFSide').value = 'all'; $('#ivFVar').value = 'all';
       inv.page = Math.ceil(inv.list.length / inv.size); draw();
       toast(`Đã tạo ${r.added.length} link khách mời`);
     } catch (err) { toast(err.message, true); }
@@ -538,12 +574,13 @@ async function renderInvites() {
     tr.children[1].innerHTML = `<input class="iv-edit" value="${esc(g.name)}">`;
     tr.children[2].innerHTML = `<select class="iv-edit-side"><option value="">—</option><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option></select>`;
     tr.querySelector('.iv-edit-side').value = g.side || '';
+    tr.children[3].innerHTML = `<select class="iv-edit-var">${variantOptions(g.variant || '')}</select>`;
     tr.lastElementChild.innerHTML = '<button class="btn sm primary" data-act2="save">Lưu</button> <button class="btn sm" data-act2="cancel">Huỷ</button>';
     const inp = tr.querySelector('.iv-edit'); inp.focus(); inp.select();
     const doSave = async () => {
-      const name = inp.value.trim(), side = tr.querySelector('.iv-edit-side').value;
+      const name = inp.value.trim(), side = tr.querySelector('.iv-edit-side').value, variant = tr.querySelector('.iv-edit-var').value;
       if (!name) return toast('Tên không được để trống', true);
-      try { await api('/api/admin/guests/' + code, { method: 'PUT', body: JSON.stringify({ name, side }) }); Object.assign(g, { name, side }); draw(); toast('Đã lưu'); }
+      try { await api('/api/admin/guests/' + code, { method: 'PUT', body: JSON.stringify({ name, side, variant }) }); Object.assign(g, { name, side, variant }); draw(); toast('Đã lưu'); }
       catch (err) { toast(err.message, true); }
     };
     inp.onkeydown = ev => { if (ev.key === 'Enter') doSave(); if (ev.key === 'Escape') draw(); };
@@ -551,7 +588,7 @@ async function renderInvites() {
   };
   $('#ivCsv').onclick = () => {
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Tên khách mời', 'Khách của', 'Mã', 'Link'], ...filtered().map(g => [g.name, SIDE_NAME[g.side || ''], g.code, inviteUrl(g.code)])];
+    const rows = [['Tên khách mời', 'Khách của', 'Phiên bản', 'Mã', 'Link'], ...filtered().map(g => [g.name, SIDE_NAME[g.side || ''], variantName(g.variant), g.code, inviteUrl(g.code)])];
     const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'link-khach-moi.csv'; a.click();
   };
@@ -611,6 +648,7 @@ async function go(id) {
   location.hash = id;
   scrollTo(0, 0);
   await (page.render || renderGroups)(page);
+  page.after?.();
   addShowBox(id);
   if (editLang !== 'vi' && page.groups) $('#page').insertAdjacentHTML('afterbegin', `<p class="lang-banner">Đang nhập <b>bản tiếng Anh</b>. Dưới mỗi ô là bản tiếng Việt để đối chiếu; ô để trống sẽ để trống trên bản tiếng Anh của thiệp. Ô ghi “dùng chung” (ngày giờ, màu, đường link…) giống nhau ở cả hai ngôn ngữ.</p>`);
   if (editLang !== 'vi' && !page.groups) $('#page').insertAdjacentHTML('afterbegin', `<p class="lang-banner">Trang này không có chữ cần dịch — ảnh, nhạc và danh sách khách dùng chung cho cả hai ngôn ngữ.</p>`);
@@ -632,6 +670,7 @@ async function start() {
   state.images ??= {};
   state.opener = { enabled: true, eyebrow: 'Trân trọng kính mời', button: 'Mở thiệp', ...state.opener }; // mặc định: bật
   state.sections = { ...Object.fromEntries(ALL_SECTIONS.map(k => [k, true])), ...state.sections }; // mặc định: hiện tất cả
+  state.variants = { ...state.variants, v: { groomFirst: true, ...state.variants?.v, event: { ...state.variants?.v?.event } } }; // bản nhà trai /v: mặc định nhà trai đứng trước
   state.lang = { switcher: true, auto: true, ...state.lang }; // mặc định: hiện nút VI/EN, tự chọn theo ngôn ngữ máy
   syncLangEdit();
   $('#langEdit').onclick = async e => {
