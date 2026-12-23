@@ -125,6 +125,8 @@ const PAGES = [
       fields: [[vp('groomFirst'), 'Nhà trai đứng trước: tên chú rể trước, cột Nhà trai bên trái, chữ lồng đảo lại', 'checkbox']] },
     { title: 'Thời gian', fields: [[vp('event.datetime'), 'Ngày giờ (đồng hồ đếm ngược + thứ/ngày/tháng/giờ trên thiệp)', 'datetime'], [vp('event.dateText'), 'Ngày hiển thị (đầu trang, chân trang)'], [vp('event.lunarText'), 'Ngày âm lịch']] },
     { title: 'Địa điểm', fields: [[vp('event.venueMain'), 'Tên nhà hàng (chữ lớn)'], [vp('event.venueHall'), 'Sảnh'], [vp('event.venueAddress'), 'Địa chỉ'], [vp('event.mapUrl'), 'Link Google Maps', 'url'], [vp('event.venueName'), 'Tên địa điểm ngắn (đầu trang, chân trang)']] },
+    { title: 'Hiển thị trên bản nhà trai', hint: 'Bật/tắt riêng cho bản nhà trai — bản gốc không bị ảnh hưởng.', fields: [[vp('sections.schedule'), 'Lịch trình trong ngày', 'checkbox'], [vp('sections.gift'), 'Mừng cưới (mã QR)', 'checkbox']] },
+    { title: 'Mừng cưới — mã QR riêng', hint: 'Để trống = dùng mã QR và dòng tài khoản của bản gốc (đang hiện mờ).', fields: [[vp('notes.groomBank'), 'Dòng chữ dưới mã QR (tên ngân hàng, số tài khoản…)']] },
   ] },
   { id: 'texts', title: 'Lời chào & Chuyện tình', groups: [
     { title: 'Màn hình mở thiệp', hint: 'Khách bấm nút để mở thiệp — đây cũng là lúc nhạc nền bắt đầu phát (trình duyệt chỉ cho phát nhạc sau một cú chạm).',
@@ -170,13 +172,32 @@ const PAGES = [
 
 // ---------- trang Bản nhà trai: ô trống hiện mờ giá trị bản gốc + nút xem thử ----------
 function decorateVariant() {
-  $$('#page [data-path^="variants.v.event."]').forEach(el => {
+  $$('#page [data-path^="variants.v.event."], #page [data-path^="variants.v.notes."]').forEach(el => {
     const base = String(get(state, el.dataset.path.slice('variants.v.'.length)) ?? '').replace(/\s+/g, ' ').trim();
     if (el.type === 'datetime-local') el.insertAdjacentHTML('afterend', `<small class="muted">Bản gốc: ${esc(base.replace('T', ' ') || '—')} — xoá trắng ô để dùng lại ngày giờ bản gốc</small>`);
     else el.placeholder = base ? `Bản gốc: ${base}  (gõ - để bỏ trống)` : '';
   });
   $('#page').insertAdjacentHTML('afterbegin', `<p class="row" style="margin-bottom:14px"><a class="btn" href="/v" target="_blank" rel="noopener">Xem bản nhà trai ↗</a> <button class="btn" id="cpV">⧉ Sao chép link ${esc(location.origin)}/v</button> <span class="muted">Nhớ bấm <b>Lưu thay đổi</b> trước khi xem thử.</span></p>`);
   $('#cpV').onclick = async () => { await copyText(location.origin + '/v'); toast('Đã sao chép link bản nhà trai'); };
+  // ô mã QR riêng (đặt trong thẻ "Mừng cưới — mã QR riêng"): trống = hiện mờ mã QR bản gốc
+  const card = $('#page [data-path^="variants.v.notes.groomBank"]')?.closest('.card'); if (!card) return;
+  const qrPath = vp('images.qrGroom'), base = state.images?.qrGroom || '';
+  card.insertAdjacentHTML('beforeend', `<div class="img-slot" style="max-width:360px;margin-top:14px"><div class="preview contain" id="vQrPrev"></div>
+    <div class="body"><b>Mã QR bản nhà trai</b><small>Ảnh vuông. Để trống = dùng mã QR của bản gốc (đang hiện mờ).</small>
+      <input class="inp" type="text" data-path="${qrPath}" value="${esc(get(state, qrPath) || '')}" placeholder="${esc(base ? 'Bản gốc: ' + base : 'Chưa có mã QR')}">
+      <div class="row"><button class="btn sm primary" data-vqr="up">⤒ Tải ảnh QR</button><button class="btn sm danger" data-vqr="rm">Dùng QR bản gốc</button></div></div></div>`);
+  const slot = card.querySelector('.img-slot'), inp = slot.querySelector('input');
+  const prev = () => { const u = inp.value.trim(); Object.assign($('#vQrPrev').style, { backgroundImage: `url('${u || base}')`, opacity: u ? 1 : 0.35 }); };
+  prev(); inp.addEventListener('input', prev);
+  slot.onclick = async e => {
+    const b = e.target.closest('[data-vqr]'); if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.vqr === 'rm') { set(state, qrPath, ''); inp.value = ''; markDirty(); return prev(); }
+    const [f] = await pickFiles(); if (!f) return;
+    b.disabled = true; b.textContent = 'Đang tải…';
+    try { const url = await uploadFile(f); set(state, qrPath, url); inp.value = url; markDirty(); toast('Đã tải mã QR — bấm Lưu để áp dụng'); } catch (err) { toast(err.message, true); }
+    b.disabled = false; b.textContent = '⤒ Tải ảnh QR'; prev();
+  };
 }
 
 // ---------- render chung ----------
@@ -670,7 +691,10 @@ async function start() {
   state.images ??= {};
   state.opener = { enabled: true, eyebrow: 'Trân trọng kính mời', button: 'Mở thiệp', ...state.opener }; // mặc định: bật
   state.sections = { ...Object.fromEntries(ALL_SECTIONS.map(k => [k, true])), ...state.sections }; // mặc định: hiện tất cả
-  state.variants = { ...state.variants, v: { groomFirst: true, ...state.variants?.v, event: { ...state.variants?.v?.event } } }; // bản nhà trai /v: mặc định nhà trai đứng trước
+  { // bản nhà trai /v: mặc định nhà trai đứng trước; công tắc hiển thị chưa đặt = giống bản gốc
+    const v = state.variants?.v || {};
+    state.variants = { ...state.variants, v: { groomFirst: true, ...v, event: { ...v.event }, notes: { ...v.notes }, images: { ...v.images }, sections: { schedule: state.sections.schedule, gift: state.sections.gift, ...v.sections } } };
+  }
   state.lang = { switcher: true, auto: true, ...state.lang }; // mặc định: hiện nút VI/EN, tự chọn theo ngôn ngữ máy
   syncLangEdit();
   $('#langEdit').onclick = async e => {

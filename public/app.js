@@ -162,17 +162,21 @@ function setupLangSwitch(c) {
 }
 
 // ---------- phiên bản thiệp ----------
-// content.variants[khoá] (vd. "v" = tiệc nhà trai, mở ở /v): event.* ghi đè bản gốc (ô để trống = dùng bản gốc);
-// groomFirst → đảo mọi khoá couple.bride* ↔ couple.groom* (tên, chữ lồng, cột Nhà trai | Nhà gái, tên đầy đủ…). Giống applyVariant ở server.
+// content.variants[khoá] (vd. "v" = tiệc nhà trai, mở ở /v): event.* / notes.* / images.* ghi đè bản gốc (ô để trống = dùng bản gốc,
+// "-" = bỏ trống); sections.* bật/tắt riêng từng phần (vd. không có Lịch trình); groomFirst → đảo mọi khoá couple.bride* ↔ couple.groom*
+// (tên, chữ lồng, cột Nhà trai | Nhà gái, tên đầy đủ…). Giống applyVariant ở server.
 const DEFAULT_VARIANTS = { v: { groomFirst: true } }; // có sẵn, chưa lưu gì trong quản trị vẫn mở được /v
 const variantOf = (c, key) => (key ? c.variants?.[key] ?? DEFAULT_VARIANTS[key] ?? null : null);
+const overlay = (base, over) => {
+  const o = { ...base };
+  for (const [k, val] of Object.entries(over || {})) if (val != null && String(val).trim() !== '') o[k] = String(val).trim() === '-' ? '' : val;
+  return o;
+};
 function applyVariant(c, key) {
   const v = variantOf(c, key);
   if (!v) return c;
-  c.event = { ...c.event };
-  for (const [k, val] of Object.entries(v.event || {})) if (val != null && String(val).trim() !== '') c.event[k] = String(val).trim() === '-' ? '' : val; // "-" = bỏ trống ô này ở phiên bản
   if (v.groomFirst) c.couple = Object.fromEntries(Object.entries(c.couple || {}).map(([k, val]) => [k.replace(/^(bride|groom)/, s => (s === 'bride' ? 'groom' : 'bride')), val]));
-  return c;
+  return Object.assign(c, { event: overlay(c.event, v.event), notes: overlay(c.notes, v.notes), images: overlay(c.images, v.images), sections: { ...c.sections, ...v.sections } });
 }
 
 let GUEST = '', VARIANT = '';

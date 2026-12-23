@@ -252,7 +252,13 @@
         "lunarText": "Nhằm Ngày 10 Tháng 12 Năm Bính Ngọ",
         "venueMain": "TƯ GIA NHÀ TRAI",
         "venueAddress": "Mỹ Tịnh An, Đồng Tháp",
-        "mapUrl": "https://maps.app.goo.gl/cJ5HdAoJJ2w4aqCE9"
+        "mapUrl": "https://maps.app.goo.gl/cJ5HdAoJJ2w4aqCE9",
+        "venueHall": "-",
+        "venueName": "Tư gia nhà trai"
+      },
+      "sections": {
+        "schedule": false,
+        "gift": true
       }
     }
   }
