@@ -96,7 +96,10 @@ function ogBlock(c, guest, origin, search) {
   const cp = c.couple || {}, ev = c.event || {};
   const names = [cp.bride, cp.groom].filter(Boolean).join(' & ');
   const title = names ? names + ' · Thiệp cưới' : 'Thiệp cưới';
-  const info = [String(ev.dateText || '').replace(/\s*\.\s*/g, '.'), ev.venueName].filter(Boolean).join(' · ');
+  // địa điểm: "Tên địa điểm ngắn"; trống (vd. bản nhà trai ghi "-") → tên nhà hàng + địa chỉ. Chữ VIẾT HOA cả cụm → Viết Hoa Đầu Chữ
+  const soft = s => { s = String(s || '').trim(); return s && s === s.toLocaleUpperCase('vi') && /\p{Ll}/u.test(s.toLocaleLowerCase('vi')) ? s.toLocaleLowerCase('vi').replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('vi')) : s; };
+  const place = ev.venueName || [soft(ev.venueMain), ev.venueAddress].filter(Boolean).join(', ');
+  const info = [String(ev.dateText || '').replace(/\s*\.\s*/g, '.'), place].filter(Boolean).join(' · ');
   const desc = (guest ? `Trân trọng kính mời ${guest} đến dự lễ cưới của chúng mình` : 'Trân trọng kính mời bạn đến dự lễ cưới của chúng mình') + (info ? ' · ' + info : '');
   const own = c.images?.og;
   const img = /^https?:/.test(own || '') ? own : origin + (own || '/img/og.jpg?v=1');
