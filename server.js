@@ -91,7 +91,9 @@ const UPLOAD_TYPES = {
 };
 
 // thẻ xem trước khi gửi link qua Zalo/Messenger/Facebook (Open Graph) — chèn vào giữa <!--og--> … <!--/og--> của index.html
-function ogBlock(c, guest, origin, search) {
+// ảnh xem trước theo phiên bản (ngày, địa điểm in sẵn trong ảnh) — trừ khi đã chọn ảnh riêng (images.og) trong quản trị
+const OG_IMG = { '': '/img/og.jpg?v=1', v: '/img/og-v.jpg?v=1' };
+function ogBlock(c, guest, origin, search, defImg = OG_IMG['']) {
   const e = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const cp = c.couple || {}, ev = c.event || {};
   const names = [cp.bride, cp.groom].filter(Boolean).join(' & ');
@@ -102,7 +104,7 @@ function ogBlock(c, guest, origin, search) {
   const info = [String(ev.dateText || '').replace(/\s*\.\s*/g, '.'), place].filter(Boolean).join(' · ');
   const desc = (guest ? `Trân trọng kính mời ${guest} đến dự lễ cưới của chúng mình` : 'Trân trọng kính mời bạn đến dự lễ cưới của chúng mình') + (info ? ' · ' + info : '');
   const own = c.images?.og;
-  const img = /^https?:/.test(own || '') ? own : origin + (own || '/img/og.jpg?v=1');
+  const img = /^https?:/.test(own || '') ? own : origin + (own || defImg);
   return [
     `<title>${e(title)}</title>`,
     `<meta name="description" content="${e(desc)}">`,
@@ -364,7 +366,8 @@ async function handle(req, res) {
     const g = CODE_RE.test(t) ? readJSON(GUESTS_FILE, []).find(x => x.code === t) : null;
     const origin = (req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host;
     const search = (pathKey ? '/' + pathKey : '/') + (CODE_RE.test(t) ? '?t=' + t : '');
-    const html = injectOg(fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'), ogBlock(applyVariant(content, pathKey || g?.variant), g ? String(g.name).trim().slice(0, 120) : '', origin, search));
+    const vKey = [pathKey, g?.variant].find(k => variantOf(content, k)) || '';
+    const html = injectOg(fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'), ogBlock(applyVariant(content, vKey), g ? String(g.name).trim().slice(0, 120) : '', origin, search, OG_IMG[vKey] || OG_IMG['']));
     return send(res, 200, m === 'HEAD' ? '' : html, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
   }
   if (p === '/admin' || p === '/admin/') return serveStatic(res, PUBLIC, 'admin.html');
